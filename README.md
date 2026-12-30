@@ -39,7 +39,7 @@ Voir [docs/INSTALLATION_ET_UTILISATION.md](docs/INSTALLATION_ET_UTILISATION.md).
 - La participation est enregistrée **avant** l'envoi : un plantage ne provoque jamais de double soumission.
 - Limites : par concours, par jour (global), par site (délai minimum + requêtes/heure), délai entre participations.
 - **Arrêt d'urgence** (bouton rouge) : stoppe immédiatement toute requête, persiste au redémarrage.
-- Profil personnel chiffré par Windows DPAPI ; journaux expurgés des e-mails, mots de passe et jetons.
+- Profil personnel chiffré (AES-256-GCM), protégé par la session Windows, le trousseau Linux ou une phrase secrète ; journaux expurgés des e-mails, mots de passe et jetons.
 - Aucune dépense : les concours payants (achat, SMS/appel surtaxé) sont classés « non éligibles ».
 
 ## Tests
@@ -52,7 +52,7 @@ py -3.13 -m unittest discover -s tests -v
 
 Plus rapide (plusieurs groupes à la fois) : `py -3.13 -X utf8 outils/tester.py`.
 
-116 tests (base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
+142 tests (coffre, formulaires, base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
 revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation automatisée contre un serveur local).
 
 ## Documentation
@@ -81,7 +81,11 @@ ConcoursAutomatises/
 │   ├── reseau.py                    client HTTP prudent (robots.txt, limites, erreurs)
 │   ├── decouverte.py                découverte reprenable, import, actualisation
 │   ├── participation_auto.py        participation automatisée encadrée + profil chiffré
-│   ├── secrets_locaux.py            chiffrement DPAPI
+│   ├── coffre.py                    coffre chiffré Windows, Linux et portable
+│   ├── formulaires.py               reconnaissance et préremplissage des champs
+│   ├── assistant.py                 participation assistée : contrôles et enregistrement
+│   ├── bureau/                      fenêtre de participation assistée (PySide6)
+│   ├── secrets_locaux.py            protection par la session Windows (DPAPI)
 │   ├── journal.py                   journaux sans secrets
 │   └── interface/                   interface Tkinter
 ├── tests/                           tests unittest

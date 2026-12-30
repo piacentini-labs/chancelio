@@ -4,13 +4,15 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from datetime import datetime
-from tkinter import messagebox, ttk
+from tkinter import messagebox, simpledialog, ttk
 
 from ..analyse import LIBELLES_MOTIFS, TYPES_LOTS
 from ..classement import detail_vers_texte, niveau_confiance, probabilite_texte
+from ..coffre import LONGUEUR_MINI, CoffreSecrets, protection_systeme_disponible
 from ..depot import Depot, ErreurMetier, calcul_montant_net
 from ..outils import date_depuis_iso, format_date_fr, parse_date_fr, parse_montant
 from ..participation_auto import CHAMPS_PROFIL, Profil
+from ..secrets_locaux import ErreurSecret
 from .composants import COULEURS, POLICE_GRAS, Dialogue, Formulaire, cle_depuis_libelle, euros, libelle
 
 OUI_NON = ["Oui", "Non", "Inconnu"]
@@ -368,6 +370,51 @@ class DialogueVente(Dialogue):
                                               vendu=v["vendu"]) or True
 
 
+def ouvrir_coffre(parent, depot: Depot) -> bool:
+    """Ouvre le coffre, en demandant la phrase secrète si nécessaire. False si l'utilisateur renonce."""
+    coffre = CoffreSecrets(depot.base)
+    if coffre.etat() == "ouvert" or (coffre.etat() == "vide" and protection_systeme_disponible()):
+        return True
+    if coffre.etat() == "vide":
+        return bool(DialoguePhrase(parent, depot).afficher())
+    while True:
+        phrase = simpledialog.askstring("Coffre verrouillé", "Phrase secrète :", show="•", parent=parent)
+        if phrase is None:
+            return False
+        try:
+            coffre.deverrouiller(phrase)
+            return True
+        except ErreurSecret as e:
+            messagebox.showwarning("Coffre verrouillé", str(e), parent=parent)
+
+
+class DialoguePhrase(Dialogue):
+    def __init__(self, parent, depot: Depot):
+        super().__init__(parent, "Phrase secrète", largeur=560)
+        self.coffre = CoffreSecrets(depot.base)
+        systeme = protection_systeme_disponible()
+        ttk.Label(self.corps, wraplength=520, style="Doux.TLabel",
+                  text="La phrase secrète permet de relire ton profil sur un autre ordinateur, après une restauration ou avec "
+                       f"la version portable. Au moins {LONGUEUR_MINI} caractères. Si tu l'oublies, personne ne peut la "
+                       "retrouver.").pack(anchor="w", pady=(0, 8))
+        self.v = [tk.StringVar(), tk.StringVar()]
+        for texte, var in zip(("Phrase secrète", "La même, une seconde fois"), self.v):
+            ttk.Label(self.corps, text=texte).pack(anchor="w")
+            ttk.Entry(self.corps, textvariable=var, show="•", width=50).pack(anchor="w", pady=(0, 6))
+        self.exiger = tk.BooleanVar(value=not systeme)
+        if systeme:
+            ttk.Checkbutton(self.corps, variable=self.exiger, text="Me la demander à chaque ouverture").pack(anchor="w")
+
+    def valider(self):
+        if self.v[0].get() != self.v[1].get():
+            raise ErreurMetier("Les deux phrases sont différentes.")
+        try:
+            self.coffre.definir_phrase(self.v[0].get(), self.exiger.get())
+        except ErreurSecret as e:
+            raise ErreurMetier(str(e)) from e
+        return True
+
+
 class DialogueProfil(Dialogue):
     def __init__(self, parent, depot: Depot):
         super().__init__(parent, "Mon profil de participant", largeur=600)
@@ -378,9 +425,9 @@ class DialogueProfil(Dialogue):
             messagebox.showerror("Profil illisible", str(e), parent=self)
             p = {}
         ttk.Label(self.corps, wraplength=560, style="Doux.TLabel",
-                  text="Ces données ne servent qu'à remplir les formulaires des concours AUTORISANT l'automatisation. "
-                       "Elles sont chiffrées avec votre compte Windows (DPAPI) et ne sont jamais écrites en clair, "
-                       "ni dans la base, ni dans les journaux, ni dans les exports. Laissez vide ce qui n'est pas nécessaire.").pack(anchor="w", pady=(0, 8))
+                  text="Ces données servent à préremplir les formulaires que tu ouvres, et à participer automatiquement quand "
+                       "le règlement l'autorise. Elles sont chiffrées et ne sont jamais écrites en clair, ni dans la base, "
+                       "ni dans les journaux, ni dans les exports. Laisse vide ce que tu ne veux pas donner.").pack(anchor="w", pady=(0, 8))
         self.form = Formulaire(self.corps, [
             {"cle": cle, "libelle": lib, "valeur": p.get(cle, "Belgique" if cle == "pays" else "")}
             for cle, lib in CHAMPS_PROFIL.items()])

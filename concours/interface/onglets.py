@@ -8,12 +8,14 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..analyse import TYPES_LOTS
 from ..classement import niveau_confiance, probabilite_texte
+from .. import assistant
+from ..coffre import CoffreSecrets
 from ..depot import ErreurMetier
 from ..outils import format_horodatage_fr, jours_restants, valider_url
 from .composants import (COULEURS, POLICE_GRAS, Tableau, cle_depuis_libelle, date_fr, demander_confirmation, euros,
                          libelle, ouvrir_url, texte_jours)
-from .dialogues import (DialogueLot, DialogueParticipation, DialogueProfil, DialogueResultat, DialogueSource,
-                        DialogueVente, FicheConcours)
+from .dialogues import (DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialogueResultat, DialogueSource,
+                        DialogueVente, FicheConcours, ouvrir_coffre)
 
 
 def _tags_concours(c: dict) -> tuple:
@@ -49,6 +51,10 @@ class OngletBase(ttk.Frame):
             return
         if FicheConcours(self, self.depot, cid).afficher():
             self.app.rafraichir_tout()
+
+    def ouvrir_profil(self):
+        if ouvrir_coffre(self, self.depot):
+            DialogueProfil(self, self.depot).afficher()
 
     def proteger(self, fonction, *args):
         """Exécute une action et affiche les erreurs métier de façon lisible."""
@@ -326,7 +332,7 @@ class OngletAuto(OngletBase):
         ttk.Button(b, text="Renvoyer en manuel", command=self.vers_manuel).pack(side="left", padx=4)
         ttk.Button(b, text="Fiche", command=lambda: self.fiche(self.tableau.id_selectionne())).pack(side="left", padx=4)
         ttk.Button(b, text="Ouvrir le concours", command=self.ouvrir).pack(side="left", padx=4)
-        ttk.Button(b, text="Mon profil…", command=lambda: DialogueProfil(self, self.depot).afficher()).pack(side="right")
+        ttk.Button(b, text="Mon profil…", command=self.ouvrir_profil).pack(side="right")
         self.tableau = Tableau(self, [
             ("titre", "Concours", 230), ("orga", "Organisateur", 120), ("lot", "Lot", 170), ("valeur", "Valeur", 85),
             ("date", "Date limite", 90), ("url", "URL", 200), ("elig", "Éligibilité", 110), ("regl", "Règlement", 120),
@@ -431,7 +437,9 @@ class OngletManuel(OngletBase):
         self.lbl_url.bind("<Button-1>", lambda e: self.ouvrir())
         boutons = ttk.Frame(droite)
         boutons.pack(fill="x", pady=8)
-        ttk.Button(boutons, text="Ouvrir le concours", style="Accent.TButton", command=self.ouvrir).grid(row=0, column=0, sticky="we", padx=2, pady=2)
+        ttk.Button(boutons, text="Participer avec mon profil…", style="Accent.TButton", command=self.assister).grid(
+            row=2, column=0, columnspan=3, sticky="we", padx=2, pady=2)
+        ttk.Button(boutons, text="Ouvrir le concours", command=self.ouvrir).grid(row=0, column=0, sticky="we", padx=2, pady=2)
         ttk.Button(boutons, text="J'ai participé…", style="Succes.TButton", command=self.participe).grid(row=0, column=1, sticky="we", padx=2, pady=2)
         ttk.Button(boutons, text="Marquer comme traité", command=self.traite).grid(row=0, column=2, sticky="we", padx=2, pady=2)
         ttk.Button(boutons, text="Enregistrer les notes", command=self.enregistrer_notes).grid(row=1, column=0, sticky="we", padx=2, pady=2)
@@ -511,6 +519,21 @@ class OngletManuel(OngletBase):
         if t:
             self.depot.marquer_vu(t["concours_id"])
             ouvrir_url(t.get("url_participation") or t["url"], self)
+
+    def assister(self):
+        """Ouvre le formulaire dans Chancelio ; l'utilisateur vérifie et envoie lui-même."""
+        t = self._tache()
+        if not t or not ouvrir_coffre(self, self.depot):
+            return
+        if not assistant.disponible():
+            messagebox.showinfo("Participation assistée", "Le composant PySide6 n'est pas installé.", parent=self)
+            return
+        cid = t["concours_id"]
+        demande = self.proteger(assistant.preparer, self.depot, cid)
+        if demande:
+            self.depot.marquer_vu(cid)
+            self.app.executer_fond("Participation assistée",
+                                   lambda p: assistant.enregistrer(self.depot, cid, assistant.ouvrir_fenetre(demande)))
 
     def participe(self):
         t = self._tache()
@@ -737,7 +760,8 @@ class OngletParametres(OngletBase):
 
         d = ttk.LabelFrame(haut, text="Données et sécurité", padding=8)
         d.pack(side="left", fill="both", expand=True)
-        for texte, cmd in [("Mon profil de participant (chiffré)…", lambda: DialogueProfil(self, self.depot).afficher()),
+        for texte, cmd in [("Mon profil de participant (chiffré)…", self.ouvrir_profil),
+                           ("Phrase secrète du coffre…", self.phrase_secrete),
                            ("Sauvegarder la base maintenant", self.sauvegarder),
                            ("Restaurer une sauvegarde…", self.restaurer),
                            ("Exporter en CSV (tableur)", self.export_csv),
@@ -804,6 +828,19 @@ class OngletParametres(OngletBase):
         self.depot.journaliser("info", "parametres", "Réglages enregistrés")
         messagebox.showinfo("Réglages", "Réglages enregistrés.", parent=self)
         self.rafraichir()
+
+    def phrase_secrete(self):
+        coffre = CoffreSecrets(self.depot.base)
+        if coffre.etat() == "verrouille" and not ouvrir_coffre(self, self.depot):
+            if messagebox.askyesno("Phrase oubliée ?", "Effacer définitivement le profil chiffré pour repartir avec une nouvelle "
+                                   "phrase ?\n\nTes concours, participations et gains sont conservés.", default="no",
+                                   icon="warning", parent=self):
+                self.depot.base.sauvegarder()
+                coffre.tout_effacer()
+            else:
+                return
+        if DialoguePhrase(self, self.depot).afficher():
+            messagebox.showinfo("Phrase secrète", "Phrase secrète enregistrée. Garde-la en lieu sûr.", parent=self)
 
     def sauvegarder(self):
         chemin = self.depot.base.sauvegarder()

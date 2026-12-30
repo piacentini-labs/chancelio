@@ -19,13 +19,14 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from . import formulaires as reconnaissance
 from . import journal
+from .coffre import CoffreSecrets
 from .depot import (ArretUrgenceActif, ConcoursIndisponible, Depot, DoublonSoumission, ErreurMetier,
                     LimiteParticipationAtteinte, LimiteQuotidienneAtteinte)
 from .extraction import Formulaire, analyser_html
 from .outils import est_expire, maintenant_iso, sans_accents
 from .reseau import (ArretDemande, ClientHTTP, ErreurConnexion, ErreurReseau, ErreurServeur, RobotsInterdit)
-from .secrets_locaux import CoffreSecrets
 
 log = journal.logger("participation")
 
@@ -35,18 +36,6 @@ CHAMPS_PROFIL = {
     "date_naissance": "Date de naissance (JJ/MM/AAAA)",
 }
 
-CORRESPONDANCES = [  # l'ordre compte (prénom avant nom)
-    ("email", ("email", "e-mail", "e_mail", "courriel", "mail")),
-    ("prenom", ("prenom", "firstname", "first_name", "first-name", "fname", "givenname", "given_name")),
-    ("nom", ("lastname", "last_name", "last-name", "lname", "surname", "familyname", "family_name", "nom")),
-    ("telephone", ("telephone", "phone", "gsm", "mobile", "portable", "tel")),
-    ("code_postal", ("codepostal", "code_postal", "postal", "postcode", "zipcode", "zip", "cp")),
-    ("ville", ("ville", "city", "localite", "commune", "town", "locality")),
-    ("adresse", ("adresse", "address", "street", "rue")),
-    ("pays", ("pays", "country")),
-    ("date_naissance", ("naissance", "birth", "dob", "birthday", "datenaiss")),
-    ("civilite", ("civilite", "salutation", "gender", "genre", "title")),
-]
 MOTS_CONSENTEMENT = ("reglement", "conditions", "cgu", "terms", "accepte", "consent", "rgpd", "gdpr", "privacy",
                      "confidentialite", "accord", "agree")
 MOTS_MARKETING = ("newsletter", "offre", "partenaire", "marketing", "optin", "opt-in", "opt_in", "promo",
@@ -83,29 +72,8 @@ def _norm(*morceaux) -> str:
     return re.sub(r"[^a-z0-9_@-]+", " ", sans_accents(" ".join(m or "" for m in morceaux)).lower()).strip()
 
 
-def _cle_profil(champ) -> str | None:
-    texte = _norm(champ.nom, champ.identifiant, champ.libelle, champ.placeholder)
-    mots = set(re.split(r"[\s_-]+", texte))
-    if champ.type == "email":
-        return "email"
-    if champ.type == "tel":
-        return "telephone"
-    for cle, motifs in CORRESPONDANCES:
-        for m in motifs:
-            if len(m) <= 3:
-                if m in mots:
-                    return cle
-            elif m in texte.replace(" ", "") or m in texte:
-                if cle == "nom" and "prenom" in texte:
-                    continue
-                return cle
-    if "name" in mots and not mots & {"first", "last", "user", "company"}:
-        return "nom_complet"
-    return None
-
-
 class Profil:
-    """Profil du participant, chiffré par DPAPI dans la base (jamais en clair)."""
+    """Profil du participant, gardé dans le coffre chiffré (jamais en clair)."""
 
     CLE = "profil_participant"
 
@@ -121,6 +89,8 @@ class Profil:
         propre = {k: (str(v).strip() if v else "") for k, v in profil.items() if k in CHAMPS_PROFIL}
         if propre.get("email") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", propre["email"]):
             raise ErreurMetier("Adresse e-mail invalide.")
+        if propre.get("date_naissance") and reconnaissance.lire_naissance(propre["date_naissance"]) is None:
+            raise ErreurMetier("Date de naissance invalide : écris-la sous la forme JJ/MM/AAAA.")
         self.coffre.definir(self.CLE, propre)
         journal.enregistrer_valeurs_sensibles(v for k, v in propre.items() if k != "pays")
 
@@ -182,7 +152,8 @@ class MoteurParticipation:
             return plan
         plan.action, plan.methode = form.action, form.methode
         consentement = bool(cond.get("consentement_donne"))
-        profil = self.profil
+        profil = reconnaissance.valeurs(self.profil)
+        presents = {reconnaissance.reconnaitre(x) for x in form.champs if x.type != "hidden"}
         submit_pris = False
         radios_vus = set()
         for ch in form.champs:
@@ -221,7 +192,7 @@ class MoteurParticipation:
                     plan.problemes.append(("formulaire_non_reconnu", f"Case obligatoire non reconnue : « {ch.libelle or ch.nom} »."))
                 continue
             if t == "radio" or t == "select":
-                cle = _cle_profil(ch)
+                cle = reconnaissance.reconnaitre(ch)
                 if cle == "civilite" and profil.get("civilite") and t == "select":
                     choix = _choisir_option(ch.options, profil["civilite"])
                     if choix is not None:
@@ -239,18 +210,20 @@ class MoteurParticipation:
                 if ch.requis:
                     plan.problemes.append(("question_creative", f"Réponse libre demandée (« {ch.libelle or ch.nom} »)."))
                 continue
-            cle = _cle_profil(ch)
+            cle = reconnaissance.reconnaitre(ch)
+            if cle == "nom?":
+                cle = "nom" if "prenom" in presents else "nom_complet"
             if cle == "nom_complet" and profil.get("prenom") and profil.get("nom"):
                 plan.donnees.append((ch.nom, f"{profil['prenom']} {profil['nom']}"))
                 plan.apercu.append((ch.nom, "prénom et nom du profil", True))
                 continue
-            if cle and cle in CHAMPS_PROFIL:
-                valeur = profil.get(cle)
+            if cle:
+                valeur = reconnaissance.valeur_pour(ch, cle, profil, presents)
                 if valeur:
                     plan.donnees.append((ch.nom, valeur))
-                    plan.apercu.append((ch.nom, CHAMPS_PROFIL[cle] + " du profil", True))
+                    plan.apercu.append((ch.nom, reconnaissance.LIBELLES[cle] + " du profil", True))
                 elif ch.requis:
-                    plan.problemes.append(("formulaire_non_reconnu", f"Profil incomplet : « {CHAMPS_PROFIL[cle]} » manquant."))
+                    plan.problemes.append(("formulaire_non_reconnu", f"Profil incomplet : « {reconnaissance.LIBELLES[cle]} » manquant."))
                 continue
             if ch.requis:
                 plan.problemes.append(("formulaire_non_reconnu", f"Champ obligatoire non reconnu : « {ch.libelle or ch.nom} »."))
@@ -267,8 +240,8 @@ class MoteurParticipation:
             noms = [_norm(c.nom, c.identifiant, c.libelle) for c in f.champs if c.type not in ("hidden", "submit")]
             if len(noms) <= 1 and any(n in ("s", "q", "search", "recherche") for n in noms):
                 continue  # formulaire de recherche
-            score = sum(1 for c in f.champs if _cle_profil(c) in CHAMPS_PROFIL)
-            if any(c.type == "email" or _cle_profil(c) == "email" for c in f.champs):
+            score = sum(1 for c in f.champs if reconnaissance.reconnaitre(c))
+            if any(c.type == "email" or reconnaissance.reconnaitre(c) == "email" for c in f.champs):
                 score += 3
             if any(c.type == "password" for c in f.champs):
                 score += 1  # retenu pour signaler la connexion requise

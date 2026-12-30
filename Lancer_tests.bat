@@ -5,15 +5,15 @@ title ConcoursAutomatises - tests
 cd /d "%~dp0"
 
 set "PYEXE="
-for %%P in ("%LOCALAPPDATA%\Programs\Python\Python313\python.exe" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" "%LOCALAPPDATA%\Programs\Python\Python311\python.exe") do (
+for %%P in ("%~dp0..\venv\Scripts\python.exe" "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" "%LOCALAPPDATA%\Programs\Python\Python311\python.exe") do (
     if not defined PYEXE if exist "%%~P" (
-        "%%~P" -c "import tkinter, sqlite3" >nul 2>&1 && set "PYEXE=%%~P"
+        "%%~P" -c "import tkinter, sqlite3, cryptography" >nul 2>&1 && set "PYEXE=%%~P"
     )
 )
 if not defined PYEXE (
     for %%V in (3.13 3.12 3.11 3.10 3) do (
         if not defined PYEXE (
-            for /f "delims=" %%E in ('py -%%V -c "import sys, tkinter, sqlite3; print(sys.executable)" 2^>nul') do set "PYEXE=%%E"
+            for /f "delims=" %%E in ('py -%%V -c "import sys, tkinter, sqlite3, cryptography; print(sys.executable)" 2^>nul') do set "PYEXE=%%E"
         )
     )
 )

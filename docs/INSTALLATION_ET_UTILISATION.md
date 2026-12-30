@@ -2,8 +2,13 @@
 
 ## 1. Installation
 
-**Rien à installer** si Python 3.10 ou plus récent est présent (c'est le cas sur ce PC : Python 3.13).
-L'application n'utilise que la bibliothèque standard ; aucun `pip install` n'est nécessaire.
+Il faut Python 3.10 ou plus récent et les bibliothèques gratuites de `requirements.txt` :
+
+```
+py -m pip install -r requirements.txt
+```
+
+Les futures versions compilées contiendront déjà tout.
 
 Sur un autre PC sans Python : installer gratuitement Python depuis https://www.python.org/downloads/
 (laisser cochée l'option « tcl/tk and IDLE »).
@@ -91,12 +96,26 @@ robots.txt défavorable, limite atteinte. Une réponse sans message de confirmat
 - Sauvegarde automatique quotidienne (20 dernières conservées) ; **Restaurer une sauvegarde…** fait d'abord
   une copie de sécurité de l'état actuel.
 
-## 9. Tests
+## 9. Participation assistée et coffre
 
-`Lancer_tests.bat` exécute les 116 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
+1. **Paramètres → Mon profil de participant** : prénom, nom et e-mail au minimum.
+2. **À faire manuellement → Participer avec mon profil…** : la page du concours s'ouvre dans Chancelio.
+3. Choisis toi-même les cookies, puis clique sur **Préremplir avec mon profil**.
+4. Vérifie, réponds aux questions, lis et coche les accords, puis envoie toi-même le formulaire.
+5. Clique sur **J'ai envoyé ma participation**. Elle est « confirmée » si le site affiche un message reconnu, sinon « à vérifier ».
+
+Chancelio ne clique jamais sur « Envoyer », ne coche aucune case et ne répond à aucune question. Les publicités
+facultatives déjà cochées sont décochées. Aucun cookie n'est conservé après la fermeture.
+
+**Paramètres → Phrase secrète du coffre…** : nécessaire pour relire le profil sur un autre ordinateur. Une phrase oubliée
+ne peut pas être retrouvée ; il faut alors effacer le profil et le saisir à nouveau.
+
+## 10. Tests
+
+`Lancer_tests.bat` exécute les 142 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
 les tests réseau utilisent un serveur local, aucun site réel n'est contacté).
 
-## 10. Dépannage
+## 11. Dépannage
 
 | Problème | Solution |
 |---|---|

@@ -235,6 +235,15 @@ ALTER TABLE concours ADD COLUMN publie_le TEXT;
 ALTER TABLE sources ADD COLUMN pays TEXT;
 ALTER TABLE file_decouverte ADD COLUMN publie_le TEXT;
 """),
+    (3, "Coffre chiffré Windows et Linux", """
+CREATE TABLE IF NOT EXISTS coffre_cles (
+    mode TEXT PRIMARY KEY CHECK (mode IN ('systeme','phrase')),
+    enveloppe BLOB NOT NULL,
+    sel BLOB,
+    reglages TEXT,
+    cree_le TEXT NOT NULL
+);
+"""),
 ]
 VERSION_SCHEMA = MIGRATIONS[-1][0]
 
@@ -251,6 +260,7 @@ class Base:
         self._local = threading.local()
         self._verrou_ecriture = threading.RLock()
         self._toutes: list[sqlite3.Connection] = []
+        self.cle_coffre: bytes | None = None  # clé déverrouillée, en mémoire seulement
         self.migrer()
 
     # ---------------------------------------------------------- connexions
@@ -277,6 +287,7 @@ class Base:
             except Exception:
                 pass
         self._toutes.clear()
+        self.cle_coffre = None
         self._local = threading.local()
 
     def transaction(self):
@@ -378,6 +389,7 @@ class Base:
                 src.backup(self.cx())
         finally:
             src.close()
+        self.cle_coffre = None  # la sauvegarde peut venir d'un autre coffre
         self.migrer()
         return securite
 

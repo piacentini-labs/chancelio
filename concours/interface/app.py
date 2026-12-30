@@ -14,6 +14,7 @@ from ..depot import Depot, ErreurMetier
 from ..participation_auto import MoteurParticipation
 from ..reseau import ClientHTTP
 from .composants import COULEURS, Notification, appliquer_style
+from .dialogues import ouvrir_coffre
 from .onglets import (OngletAuto, OngletDecouverte, OngletJournal, OngletLots, OngletManuel, OngletParametres,
                       OngletParticipations, OngletTableauBord)
 
@@ -285,6 +286,8 @@ class Application(tk.Tk):
 
     def participer(self, ids, simulation: bool):
         if self._arret_bloque():
+            return
+        if not ouvrir_coffre(self, self.depot):
             return
         moteur = MoteurParticipation(self.depot, self.client)
 

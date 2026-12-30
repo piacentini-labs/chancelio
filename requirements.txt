@@ -1,2 +1,8 @@
 # Lecture des règlements au format PDF
 pypdf>=6,<7
+# Coffre chiffré (AES-256-GCM, scrypt)
+cryptography>=41
+# Trousseau de mots de passe sous Linux
+keyring>=25; sys_platform == "linux"
+# Fenêtre de participation assistée
+PySide6>=6.8,<7

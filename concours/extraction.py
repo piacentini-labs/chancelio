@@ -44,6 +44,7 @@ class ChampFormulaire:
     options: list = field(default_factory=list)
     coche: bool = False
     placeholder: str = ""
+    autocomplete: str = ""
 
 
 @dataclass
@@ -174,10 +175,10 @@ class _AnalyseurHTML(HTMLParser):
             self._form.champs.append(ChampFormulaire(
                 nom=a.get("name", ""), type=typ, requis="required" in a or a.get("aria-required") == "true",
                 valeur=a.get("value", ""), identifiant=a.get("id", ""), coche="checked" in a,
-                placeholder=a.get("placeholder", "")))
+                placeholder=a.get("placeholder", ""), autocomplete=a.get("autocomplete", "")))
         elif tag == "select" and self._form is not None:
             self._select = ChampFormulaire(nom=a.get("name", ""), type="select", requis="required" in a,
-                                           identifiant=a.get("id", ""))
+                                           identifiant=a.get("id", ""), autocomplete=a.get("autocomplete", ""))
         elif tag == "option" and self._select is not None:
             self._select.options.append(a.get("value", ""))
         elif tag == "textarea" and self._form is not None:

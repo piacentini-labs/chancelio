@@ -26,5 +26,11 @@ Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste �
 - La découverte automatique périodique ne fonctionne que **pendant que l'application est ouverte**.
 - Les notifications sont des fenêtres locales de l'application (pas le centre de notifications Windows).
 - Interface en français uniquement.
-- Le profil chiffré (DPAPI) est lié à votre compte Windows : sur un autre PC ou compte, il faut le ressaisir
-  (les sauvegardes de la base restent utilisables).
+- Sans phrase secrète, le profil ne peut être relu que sur l'ordinateur et le compte d'origine.
+- Le trousseau Linux est testé avec un trousseau simulé, pas encore sur un bureau Linux réel.
+
+## Participation assistée
+- La reconnaissance des champs couvre le français, le néerlandais et l'anglais. Un champ douteux est laissé vide.
+- Une date de naissance sans format indiqué est écrite JJ/MM/AAAA : à vérifier.
+- Les sites qui bloquent les navigateurs intégrés doivent être ouverts avec « Ouvrir le concours ».
+- Facebook et Instagram restent manuels.

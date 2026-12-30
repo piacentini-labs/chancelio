@@ -11,7 +11,9 @@ if sys.platform == "win32":
     except Exception:
         pass
 
-from concours.interface.app import lancer  # noqa: E402
-
 if __name__ == "__main__":
+    if "--formulaire" in sys.argv:
+        from concours.bureau.fenetre_formulaire import lancer
+        sys.exit(lancer())
+    from concours.interface.app import lancer
     lancer()

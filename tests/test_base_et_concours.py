@@ -171,6 +171,9 @@ class TestSecrets(TestAvecBase):
     def test_profil_chiffre(self):
         from concours.participation_auto import Profil
         p = Profil(self.depot)
+        from concours.coffre import CoffreSecrets, protection_systeme_disponible
+        if not protection_systeme_disponible():  # Linux sans trousseau
+            CoffreSecrets(self.base).definir_phrase("phrase de test")
         p.enregistrer({"prenom": "Jeanne", "nom": "Testeur", "email": "jeanne.testeur@example.org"})
         brut = bytes(self.base.valeur("SELECT valeur_chiffree FROM secrets WHERE cle='profil_participant'"))
         self.assertNotIn(b"jeanne", brut.lower())

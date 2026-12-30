@@ -9,6 +9,11 @@ from pathlib import Path
 RACINE_PROJET = Path(__file__).resolve().parent.parent
 
 
+def est_portable() -> bool:
+    """Version portable : fichier « portable.txt » à côté du programme (ou CHANCELIO_PORTABLE=1)."""
+    return os.environ.get("CHANCELIO_PORTABLE") == "1" or (RACINE_PROJET / "portable.txt").is_file()
+
+
 def dossier_donnees() -> Path:
     base = os.environ.get("CONCOURS_HOME")
     chemin = Path(base) if base else RACINE_PROJET / "donnees"
