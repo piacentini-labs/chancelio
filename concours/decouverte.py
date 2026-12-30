@@ -15,12 +15,14 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import journal
+from . import fiabilite, journal
 from .analyse import analyser_concours, analyser_texte, empreinte_texte
 from .depot import Depot, ErreurMetier
-from .extraction import (FluxInvalide, analyser_flux, analyser_html, lien_participation, lien_reglement,
-                         liens_de_page, texte_depuis_html)
-from .outils import UrlInvalide, date_vers_iso, domaine, maintenant_iso, normaliser_url, valider_url
+from .extraction import (FluxInvalide, analyser_flux, analyser_html, est_reseau_social, lien_participation,
+                         lien_reglement, liens_de_page, texte_depuis_html)
+from .outils import (UrlInvalide, aujourd_hui, date_depuis_iso, date_vers_iso, domaine, jours_restants, maintenant_iso,
+                     normaliser_url, valider_url)
+from .pdf import texte_pdf
 from .reseau import (AccesRefuse, ArretDemande, ClientHTTP, ErreurConnexion, ErreurReseau, PageIntrouvable,
                      QuotaLocalAtteint, ReponseInvalide, RobotsInterdit, TropDeRequetes)
 
@@ -34,6 +36,7 @@ class Rapport:
     deja_connus: int = 0
     mis_en_file: int = 0
     traites: int = 0
+    trop_anciens: int = 0
     erreurs: list = field(default_factory=list)
     sources_ok: list = field(default_factory=list)
     sources_ko: list = field(default_factory=list)
@@ -51,6 +54,12 @@ class Rapport:
 
 def _rien(*_a, **_k):
     pass
+
+
+def _formulaires_utiles(infos) -> int:
+    """Formulaires demandant des coordonnées ; une simple inscription à la newsletter n'en est pas un."""
+    return sum(1 for f in infos.formulaires
+               if sum(c.type in ("text", "email", "tel", "date", "radio", "select", "textarea") for c in f.champs) >= 2)
 
 
 class Decouverte:
@@ -84,10 +93,10 @@ class Decouverte:
         try:
             rep = self.client.get(s["url"])
             if s["type"] == "rss":
-                elements = [(e.lien, e.titre, e.resume) for e in analyser_flux(rep.contenu)]
+                elements = [(e.lien, e.titre, e.resume, e.date_publication) for e in analyser_flux(rep.contenu)]
             else:
                 infos = analyser_html(rep.texte, rep.url_finale)
-                elements = [(u, t, "") for u, t in liens_de_page(infos, s.get("motif_liens"))]
+                elements = [(u, t, "", None) for u, t in liens_de_page(infos, s.get("motif_liens"))]
         except ArretDemande:
             raise
         except (ErreurReseau, FluxInvalide, UrlInvalide) as e:
@@ -99,7 +108,12 @@ class Decouverte:
             self.depot.journaliser("avertissement", "decouverte", f"Source « {s['nom']} » indisponible : {e}")
             return 0
         ajoutes = 0
-        for url, titre, resume in elements[:maximum]:
+        age_max = self.depot.parametre_int("age_max_annonce_jours", 120)
+        for url, titre, resume, publie_le in elements[:maximum]:
+            age = jours_restants(publie_le)
+            if age is not None and age < -age_max:
+                rapport.trop_anciens += 1  # annonce restée dans le flux bien après la fin du concours
+                continue
             try:
                 url = valider_url(url)
                 url_n = normaliser_url(url)
@@ -114,8 +128,9 @@ class Decouverte:
                 rapport.nouveaux += int(cree)
                 continue
             with self.depot.base.transaction() as c:
-                cur = c.execute("INSERT OR IGNORE INTO file_decouverte(url, url_normalisee, source_id, titre_indicatif, resume, ajoute_le) "
-                                "VALUES (?,?,?,?,?,?)", (url, url_n, s["id"], (titre or "")[:300], (resume or "")[:2000], maintenant_iso()))
+                cur = c.execute("INSERT OR IGNORE INTO file_decouverte(url, url_normalisee, source_id, titre_indicatif, resume, publie_le, ajoute_le) "
+                                "VALUES (?,?,?,?,?,?,?)", (url, url_n, s["id"], (titre or "")[:300], (resume or "")[:2000],
+                                                           (publie_le or "")[:10] or None, maintenant_iso()))
                 ajoutes += cur.rowcount
         rapport.mis_en_file += ajoutes
         rapport.sources_ok.append(s["nom"])
@@ -142,7 +157,8 @@ class Decouverte:
                         0.3 + 0.7 * i / max(1, len(lignes)))
             statut, erreur = "traite", None
             try:
-                cid, cree = self.analyser_et_creer(l["url"], l["source_id"], l["titre_indicatif"], l["resume"])
+                cid, cree = self.analyser_et_creer(l["url"], l["source_id"], l["titre_indicatif"], l["resume"],
+                                                   l["publie_le"])
                 rapport.nouveaux += int(cree)
                 rapport.deja_connus += int(not cree)
                 rapport.traites += 1
@@ -256,39 +272,57 @@ class Decouverte:
         rep = self.client.get(url, accepter=("html", "xml", "text"))
         return rep, analyser_html(rep.texte, rep.url_finale)
 
-    def _collecter(self, url: str, titre_indicatif: str | None, resume: str | None) -> tuple[dict, dict]:
+    def _lire_reglement(self, url: str) -> str:
+        rep = self.client.get(url, accepter=("html", "text", "pdf"))
+        if "pdf" in rep.type_contenu.lower() or rep.contenu[:5] == b"%PDF-":
+            return texte_pdf(rep.contenu)
+        infos = analyser_html(rep.texte, rep.url_finale)
+        return infos.texte_analyse
+
+    def _collecter(self, url: str, titre_indicatif: str | None, resume: str | None,
+                   source: dict | None = None, publie_le: str | None = None) -> tuple[dict, dict]:
         """Télécharge la page (et le lien de participation / le règlement) puis construit les données."""
-        rep, infos = self._telecharger_page(url)
-        texte = infos.texte_principal if len(infos.texte_principal) > 300 else infos.texte
-        textes = [texte]
+        _, infos = self._telecharger_page(url)
+        publie_le = publie_le or infos.publie_le
+        # Les dates sans année se lisent par rapport à la publication, pas à aujourd'hui.
+        ref = date_depuis_iso(publie_le)
+        textes = [infos.texte_analyse]
         captcha = infos.captcha
-        nb_form = len(infos.formulaires)
+        nb_form = _formulaires_utiles(infos)
         url_part = lien_participation(infos)
+        social = est_reseau_social(url_part)
         robots_part = False
-        site_orga = infos.site
         infos_part = None
         if url_part:
+            nb_form = 0  # les formulaires du site relais (recherche, newsletter) ne comptent pas
+        if url_part and not social:
             try:
-                _, infos_part = self._telecharger_page(url_part)
-                textes.append(infos_part.texte_principal if len(infos_part.texte_principal) > 300 else infos_part.texte)
-                captcha = captcha or infos_part.captcha
-                nb_form += len(infos_part.formulaires)
-                site_orga = infos_part.site or domaine(url_part)
-                if any(f for f in infos_part.formulaires if any(c.type == "password" for c in f.champs)):
-                    textes.append("connectez-vous")
-            except RobotsInterdit:
-                robots_part = True
+                rep_part, infos_part = self._telecharger_page(url_part)
+                url_part = rep_part.url_finale
+                social = est_reseau_social(url_part)
+                if social:
+                    infos_part = None  # page de connexion du réseau : rien à lire
+                else:
+                    textes.append(infos_part.texte_analyse)
+                    captcha = captcha or infos_part.captcha
+                    nb_form += _formulaires_utiles(infos_part)
+                    if any(c.type == "password" for f in infos_part.formulaires for c in f.champs):
+                        textes.append("connectez-vous")
+            except RobotsInterdit as e:
+                url_part = e.url_finale or url_part
+                social = est_reseau_social(url_part)
+                robots_part = not social
             except ArretDemande:
                 raise
             except ErreurReseau as e:
                 log.info("Page de participation non analysée (%s) : %s", domaine(url_part), e)
+        relais = bool(url_part)
         url_regl = lien_reglement(infos_part) if infos_part else None
-        url_regl = url_regl or lien_reglement(infos)
+        url_regl = url_regl or lien_reglement(infos, relais=relais)
         texte_regl = ""
-        if url_regl and not url_regl.lower().endswith(".pdf"):
+        if url_regl:
             try:
-                r2 = self.client.get(url_regl, accepter=("html", "text"))
-                texte_regl = analyser_html(r2.texte, r2.url_finale).texte
+                texte_regl = self._lire_reglement(url_regl)
             except ArretDemande:
                 raise
             except ErreurReseau as e:
@@ -296,13 +330,36 @@ class Decouverte:
         if resume:
             textes.append(resume)
         texte_page = "\n".join(t for t in textes if t)
-        texte_total = texte_page + "\n" + texte_regl
         titre = infos.meilleur_titre or titre_indicatif or ""
-        a = analyser_concours(texte_page, titre, texte_regl, captcha_html=captcha, nb_formulaires=nb_form)
-        organisateur = _trouver_organisateur(texte_total) or site_orga or domaine(url_part or url)
+        a = analyser_concours(texte_page, titre, texte_regl, captcha_html=captcha, nb_formulaires=nb_form, ref=ref)
+        if social:
+            a.reseau_social, a.mode_participation = True, "reseau_social"
+        justifs = a.justifications
+        if a.eligible_belgique == "inconnu" and source and source.get("pays") == "Belgique":
+            justifs["eligible_belgique"] = fiabilite.justification(
+                "inconnu", "probable", f"Source consacrée aux concours belges : {source['nom']}", "source")
+
+        # L'organisateur n'est jamais le site relais.
+        fiche = fiabilite.lire_fiche(texte_page, ref)
+        organisateur = (fiche.get("organisateur") or fiabilite.trouver_organisateur(texte_page, url_part)
+                        or fiabilite.trouver_organisateur(texte_regl))
+        if not organisateur:
+            if infos_part:
+                organisateur = infos_part.site or domaine(url_part)
+            elif url_part and not social:
+                organisateur = None if domaine(url_part) == domaine(url) else domaine(url_part)
+            elif not url_part:
+                organisateur = infos.site or domaine(url)
+        if not organisateur:
+            a.alertes.append("organisateur_inconnu")
+        if not texte_regl:
+            a.alertes.append("sans_reglement")
+        age = jours_restants(publie_le)
+        if a.date_limite is None and age is not None and age < -self.depot.parametre_int("age_max_annonce_jours", 120):
+            a.alertes.append("ancien")
         donnees = {
             "url": url, "titre": titre or titre_indicatif, "organisateur": organisateur,
-            "url_participation": url_part,
+            "url_participation": url_part, "publie_le": publie_le,
             "date_limite": date_vers_iso(a.date_limite), "lot_description": a.titre_lot or (titre_indicatif or None),
             "lot_type": a.lot_type, "valeur_estimee": a.valeur, "valeur_verifiable": int(a.valeur_verifiable),
             "nb_lots": a.nb_lots, "gratuit": a.gratuit, "eligible_belgique": a.eligible_belgique,
@@ -310,31 +367,41 @@ class Decouverte:
             "nb_participations_autorisees": a.nb_participations, "periode_participation": a.periode,
             "derniere_verification": maintenant_iso(),
         }
+        if a.date_limite is None and a.lot_type == "billets/sorties" and fiabilite.evenement_passe(
+                titre, textes[0], ref, aujourd_hui()):
+            a.termine = True
+            a.alertes.append("evenement_passe")
         if a.termine:
             donnees["statut"] = "termine"
         conditions = {
-            "texte": (texte_regl or texte_total)[:20000], "url_reglement": url_regl,
-            "empreinte": empreinte_texte(texte_regl or texte), "analyse_le": maintenant_iso(),
+            "texte": (texte_regl or texte_page)[:20000], "url_reglement": url_regl,
+            "empreinte": empreinte_texte(texte_regl or textes[0]), "analyse_le": maintenant_iso(),
             "automatisation": a.automatisation, "achat_obligatoire": a.achat_obligatoire,
             "consentement_requis": a.consentement_requis, "captcha": a.captcha,
             "question_creative": a.question_creative, "question_subsidiaire": a.question_subsidiaire,
             "question_culture": a.question_culture, "reseau_social": a.reseau_social,
             "robots_interdit": robots_part, "compte_requis": a.compte_requis, "age_minimum": a.age_minimum,
-            "pays_mentionnes": a.pays, "extraits": a.extraits,
+            "pays_mentionnes": a.pays, "extraits": a.extraits, "justifications": justifs, "alertes": a.alertes,
         }
         return donnees, conditions
 
     def analyser_et_creer(self, url: str, source_id: int | None, titre_indicatif: str | None,
-                          resume: str | None) -> tuple[int, bool]:
+                          resume: str | None, publie_le: str | None = None) -> tuple[int, bool]:
         existant = self.depot.trouver_par_url(url)
         if existant:
             return existant["id"], False
+        source = self.depot.source(source_id) if source_id else None
         try:
-            donnees, conditions = self._collecter(url, titre_indicatif, resume)
+            donnees, conditions = self._collecter(url, titre_indicatif, resume, source, publie_le)
         except RobotsInterdit as e:
             return self._creer_depuis_resume(url, titre_indicatif, resume, source_id, erreur=e, robots=True)
         except AccesRefuse as e:
             return self._creer_depuis_resume(url, titre_indicatif, resume, source_id, erreur=e)
+        # Le même concours est souvent annoncé par plusieurs sites : un seul enregistrement.
+        if donnees["url_participation"]:
+            jumeau = self.depot.trouver_par_participation(donnees["url_participation"])
+            if jumeau:
+                return jumeau["id"], False
         return self.depot.ajouter_concours(donnees, source_id, conditions)
 
     def _creer_depuis_resume(self, url, titre, resume, source_id, erreur=None, robots=False) -> tuple[int, bool]:
@@ -367,7 +434,9 @@ class Decouverte:
             raise ErreurMetier("Concours introuvable.")
         cond = self.depot.conditions(cid)
         try:
-            donnees, nouvelles = self._collecter(c["url"], c["titre"], None)
+            donnees, nouvelles = self._collecter(c["url"], c["titre"], None,
+                                                 self.depot.source(c["source_id"]) if c.get("source_id") else None,
+                                                 c.get("publie_le"))
         except ArretDemande:
             raise
         except ErreurConnexion as e:
@@ -444,19 +513,3 @@ class Decouverte:
                 log.exception("Actualisation impossible")
                 res.append((l["id"], f"Erreur : {e}"))
         return res
-
-
-_RE_ORGA = re.compile(
-    r"(?i:organise(?:e)? par|la societe|l'entreprise|la s\.?a\.?|la sprl|la srl|la bv|l'asbl)\s+(?:(?i:la societe)\s+)?"
-    r"([A-Z0-9][\w&'.\-]*(?:\s+[A-Z0-9&][\w&'.\-]*){0,5})")
-_MOTS_NON_NOMS = {"organisatrice", "organisateur", "se", "ne", "dont", "qui", "est"}
-
-
-def _trouver_organisateur(texte: str) -> str | None:
-    from .outils import sans_accents
-    t = sans_accents(texte or "")
-    for m in _RE_ORGA.finditer(t):
-        nom = m.group(1).strip(" .,-")
-        if 2 <= len(nom) <= 60 and nom.split()[0].lower() not in _MOTS_NON_NOMS:
-            return nom
-    return None

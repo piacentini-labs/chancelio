@@ -54,6 +54,7 @@ class ErreurServeur(ErreurReseau):
 
 
 class RobotsInterdit(ErreurReseau):
+    url_finale: str | None = None  # adresse atteinte par redirection, si c'est elle qui refuse
     code = "robots"
 
 
@@ -224,6 +225,11 @@ class ClientHTTP:
                 type_c = rep.type_contenu.lower()
                 if accepter and type_c and not any(a in type_c for a in accepter):
                     raise ReponseInvalide(f"Type de contenu inattendu ({type_c.split(';')[0]}).")
+                # une redirection peut mener à un autre site, qui a ses propres règles
+                if domaine(rep.url_finale) != domaine(url) and not self.autorise_par_robots(rep.url_finale):
+                    refus = RobotsInterdit(f"Le fichier robots.txt de {domaine(rep.url_finale)} interdit l'accès automatisé à cette page.")
+                    refus.url_finale = rep.url_finale
+                    raise refus
                 return rep
             except (ErreurConnexion, ErreurServeur) as e:
                 derniere = e

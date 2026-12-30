@@ -9,7 +9,7 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
-from .outils import domaine, sans_accents
+from .outils import domaine, parse_date_fr, sans_accents
 
 BALISES_IGNOREES = {"script", "style", "noscript", "svg", "template"}
 BALISES_BLOC = {"p", "div", "br", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "section",
@@ -19,6 +19,15 @@ MOTS_PARTICIPER = ("je participe", "participer", "participez", "jouer", "je joue
                    "acceder au concours", "acceder au jeu", "jeu-concours", "concours")
 MOTS_REGLEMENT = ("reglement", "conditions generales", "conditions du jeu", "conditions de participation",
                   "modalites", "termes et conditions")
+MOTS_PARTICIPER_EXPLICITES = tuple(m for m in MOTS_PARTICIPER if m not in ("jeu-concours", "concours", "s'inscrire", "inscrivez"))
+RESEAUX_SOCIAUX = ("instagram.com", "facebook.com", "tiktok.com")
+# Titres qui ouvrent un bloc étranger au concours affiché
+RE_ANNEXES = re.compile(
+    r"^\W*((les |nos |autres |plus de |d'autres )*(concours|jeux|articles|offres|echantillons|actualites|bons plans)"
+    r"( \w+)? (similaires?|lies|recents?|populaires?|en cours|associes?|a ne pas manquer)|"
+    r"(a lire|a voir|a decouvrir) (aussi|egalement)|(vous|tu) (aimerez|aimeras|pourriez aimer)( \w+)*|"
+    r"(cela|ca|ceci) (peut|pourrait) (aussi )?vous \w+|dans la meme (rubrique|categorie)|sur le meme (sujet|theme)|"
+    r"les plus (lus|populaires|recents)|commentaires?( \(\d+\))?|laisser un commentaire|articles? precedents?)\W*$")
 LIENS_PARTAGE = ("facebook.com/sharer", "twitter.com/intent", "x.com/intent", "pinterest.com/pin",
                  "linkedin.com/share", "wa.me/", "api.whatsapp.com", "t.me/share", "reddit.com/submit",
                  "mailto:", "javascript:", "tel:")
@@ -59,6 +68,16 @@ class InfosPage:
     formulaires: list = field(default_factory=list)
     captcha: bool = False
     html_brut_extrait: str = ""
+    liens_annexes: set = field(default_factory=set)     # menus et « concours similaires »
+    texte_utile: str = ""                               # sans menu, pied de page ni blocs annexes
+    publie_le: str | None = None
+
+    @property
+    def texte_analyse(self) -> str:
+        """Le texte du concours lui-même, sans menus ni « concours similaires »."""
+        if len(self.texte_principal) >= 80:
+            return self.texte_principal
+        return self.texte_utile if len(self.texte_utile) >= 40 else self.texte
 
     @property
     def meilleur_titre(self) -> str:
@@ -95,6 +114,10 @@ class _AnalyseurHTML(HTMLParser):
         self._morceaux: list[str] = []
         self._morceaux_principal: list[str] = []
         self._form_txt: list[str] = []
+        self._morceaux_utiles: list[str] = []
+        self._hors_sujet = 0       # profondeur dans <nav>/<aside>/<footer>
+        self._annexes = False      # après un titre du type « Concours similaires »
+        self._intertitre = None
 
     # -- utilitaires
     def _abs(self, href: str) -> str:
@@ -120,6 +143,8 @@ class _AnalyseurHTML(HTMLParser):
                 self.infos.titre_og = html.unescape(a.get("content", ""))
             elif prop == "og:site_name":
                 self.infos.site = html.unescape(a.get("content", ""))
+            elif prop == "article:published_time":
+                self.infos.publie_le = a.get("content", "")[:10] or None
             elif prop in ("og:description", "description") and not self.infos.description:
                 self.infos.description = html.unescape(a.get("content", ""))
             return
@@ -127,12 +152,16 @@ class _AnalyseurHTML(HTMLParser):
             self._dans_titre = True
         elif tag == "h1":
             self._dans_h1 = True
+        elif tag in ("h2", "h3", "h4", "h5"):
+            self._intertitre = []
+        elif tag in ("nav", "aside", "footer"):
+            self._hors_sujet += 1
         if tag in ("article", "main"):
             self._contenu += 1
         if tag in BALISES_BLOC:
             self._ajouter("\n")
         if tag == "a" and a.get("href"):
-            self._lien = [self._abs(a["href"]), [], self._contenu > 0]
+            self._lien = [self._abs(a["href"]), [], self._contenu > 0 and self._utile]
         elif tag == "form":
             self._form = Formulaire(action=self._abs(a.get("action") or self.base),
                                     methode=(a.get("method") or "get").lower())
@@ -167,6 +196,14 @@ class _AnalyseurHTML(HTMLParser):
             self._dans_titre = False
         elif tag == "h1":
             self._dans_h1 = False
+        elif tag in ("nav", "aside", "footer"):
+            self._hors_sujet = max(0, self._hors_sujet - 1)
+        elif tag in ("h2", "h3", "h4", "h5") and self._intertitre is not None:
+            intertitre = re.sub(r"\s+", " ", " ".join(self._intertitre)).strip()
+            self._intertitre = None
+            if RE_ANNEXES.match(sans_accents(intertitre).lower()) and (
+                    self.infos.h1.strip() or len("".join(self._morceaux_utiles)) > 150):
+                self._annexes = True
         elif tag in ("article", "main"):
             self._contenu = max(0, self._contenu - 1)
         if tag in BALISES_BLOC:
@@ -175,6 +212,8 @@ class _AnalyseurHTML(HTMLParser):
             href, txt, dans = self._lien
             if href:
                 self.infos.liens.append((href, re.sub(r"\s+", " ", " ".join(txt)).strip(), dans))
+                if not self._utile:
+                    self.infos.liens_annexes.add(href)
             self._lien = None
         elif tag == "label":
             if self._label_for:
@@ -205,6 +244,8 @@ class _AnalyseurHTML(HTMLParser):
             self.infos.titre += data
         if self._dans_h1:
             self.infos.h1 += data
+        if self._intertitre is not None:
+            self._intertitre.append(data)
         if self._lien is not None:
             self._lien[1].append(data)
         if self._label_for is not None:
@@ -216,14 +257,25 @@ class _AnalyseurHTML(HTMLParser):
 
     def _ajouter(self, txt):
         self._morceaux.append(txt)
-        if self._contenu > 0:
-            self._morceaux_principal.append(txt)
+        if self._utile:
+            self._morceaux_utiles.append(txt)
+            if self._contenu > 0:
+                self._morceaux_principal.append(txt)
+
+    @property
+    def _utile(self) -> bool:
+        return self._hors_sujet == 0 and not self._annexes
 
     def terminer(self) -> InfosPage:
         self.close()
         nettoyer = lambda m: re.sub(r"\n\s*\n+", "\n", re.sub(r"[ \t\r\f\v ]+", " ", "".join(m))).strip()
         self.infos.texte = nettoyer(self._morceaux)
-        self.infos.texte_principal = nettoyer(self._morceaux_principal)
+        self.infos.texte_principal = couper_annexes(nettoyer(self._morceaux_principal))
+        self.infos.texte_utile = couper_annexes(nettoyer(self._morceaux_utiles))
+        if not self.infos.publie_le:
+            m = re.search(r"publi[ée]e? le (\d{1,2}(?:er)? \w+ \d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{4})", self.infos.texte, re.I)
+            d = parse_date_fr(m.group(1)) if m else None
+            self.infos.publie_le = d.isoformat() if d else None
         for f in self.infos.formulaires:
             for c in f.champs:
                 if not c.libelle and c.identifiant in self._labels:
@@ -231,6 +283,16 @@ class _AnalyseurHTML(HTMLParser):
         self.infos.titre = html.unescape(self.infos.titre).strip()
         self.infos.h1 = self.infos.h1.strip()
         return self.infos
+
+
+def couper_annexes(texte: str) -> str:
+    """Coupe le texte à la première ligne annonçant d'autres articles ou concours."""
+    position = 0
+    for ligne in texte.splitlines(keepends=True):
+        if position > 150 and len(ligne) < 80 and RE_ANNEXES.match(sans_accents(ligne).strip().lower()):
+            return texte[:position].strip()
+        position += len(ligne)
+    return texte
 
 
 def analyser_html(contenu: str, url: str) -> InfosPage:
@@ -252,6 +314,11 @@ def texte_depuis_html(fragment: str) -> str:
     return analyser_html(fragment, "https://localhost/").texte
 
 
+def est_reseau_social(url: str | None) -> bool:
+    d = domaine(url or "")
+    return any(d == r or d.endswith("." + r) for r in RESEAUX_SOCIAUX)
+
+
 def lien_participation(infos: InfosPage) -> str | None:
     """Sur une page d'agrégateur, repère le lien sortant menant au concours."""
     dom = domaine(infos.url)
@@ -260,10 +327,23 @@ def lien_participation(infos: InfosPage) -> str | None:
         h = href.lower()
         if not h.startswith("http") or any(p in h for p in LIENS_PARTAGE):
             continue
-        d = domaine(href)
-        if not d or d == dom or d.endswith("." + dom):
-            continue
         t = sans_accents(texte).lower()
+        explicite = any(m in t for m in MOTS_PARTICIPER_EXPLICITES)
+        d = domaine(href)
+        if not d:
+            continue
+        if d == dom or d.endswith("." + dom):
+            # redirection interne du site relais (/go/…, /out/…) : seulement derrière un vrai bouton
+            if explicite and re.search(r"/(go|out|visit|redirect|aller|lien)/", h):
+                candidats.append((3 if href in infos.liens_annexes else 4, href))
+            continue
+        if href in infos.liens_annexes:
+            continue
+        if est_reseau_social(href):
+            # publication où se joue le concours, pas la page d'accueil du compte
+            if explicite and dans_contenu and re.search(r"\.com/.+/.+", h):
+                candidats.append((4, href))
+            continue
         score = 0
         if any(m in t for m in MOTS_PARTICIPER):
             score += 3
@@ -271,7 +351,7 @@ def lien_participation(infos: InfosPage) -> str | None:
             score += 2
         if any(m in h for m in ("concours", "jeu", "contest", "win", "gagn", "form", "participer", "giveaway")):
             score += 1
-        if any(m in d for m in ("facebook.", "instagram.", "twitter.", "x.com", "tiktok.", "youtube.", "google.",
+        if any(m in d for m in ("twitter.", "x.com", "youtube.", "google.",
                                 "pinterest.", "linkedin.", "apple.com", "doubleclick", "amazon-adsystem")):
             score -= 3
         if score >= 3:
@@ -282,14 +362,38 @@ def lien_participation(infos: InfosPage) -> str | None:
     return candidats[0][1]
 
 
-def lien_reglement(infos: InfosPage) -> str | None:
-    for href, texte, _ in infos.liens:
-        t = sans_accents(texte).lower()
+RE_PAS_UN_REGLEMENT = re.compile(
+    r"utilisation|conditions? (generales )?de vente|\bcgu\b|\bcgv\b|mentions legales|confidentialite|cookies|"
+    r"protection des donnees|vie privee|privacy|reglement (general|interieur|des litiges)|livraison")
+
+
+def lien_reglement(infos: InfosPage, relais: bool = False) -> str | None:
+    """Règlement du concours. Les conditions d'utilisation du site ne sont jamais un règlement ;
+    sur un site relais, seul un lien placé dans l'article peut l'être."""
+    candidats = []
+    for href, texte, dans_contenu in infos.liens:
         h = sans_accents(href).lower()
-        if any(m in t for m in MOTS_REGLEMENT) or "reglement" in h:
-            if href.lower().startswith("http") and not any(p in href.lower() for p in LIENS_PARTAGE):
-                return href
-    return None
+        if not h.startswith("http") or any(p in h for p in LIENS_PARTAGE):
+            continue
+        t = sans_accents(texte).lower()
+        if RE_PAS_UN_REGLEMENT.search(t) or re.search(r"utilisation|cgu|cgv|privacy|confidentialite|cookie|mentions-legales", h):
+            continue
+        if relais and not dans_contenu:
+            continue
+        score = 0
+        if "reglement" in t:
+            score += 6
+        elif any(m in t for m in ("conditions du jeu", "conditions du concours", "conditions de participation",
+                                  "modalites", "play & win", "play&win", "play and win")):
+            score += 5
+        elif any(m in t for m in MOTS_REGLEMENT):
+            score += 2
+        if re.search(r"reglement|rules|play-?win|voorwaarden|conditions-(du-)?(jeu|concours|participation)", h):
+            score += 3
+        if not score:
+            continue
+        candidats.append((score + (1 if dans_contenu else 0), href))
+    return max(candidats, key=lambda c: c[0])[1] if candidats else None
 
 
 # ------------------------------------------------------------------ RSS/Atom

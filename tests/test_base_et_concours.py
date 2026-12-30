@@ -44,9 +44,10 @@ class TestCreationBase(TestAvecBase):
         self.assertTrue(any("Face à la crise" in n for n in noms))
 
     def test_migration_idempotente(self):
+        from concours.db import VERSION_SCHEMA
         self.base.migrer()
         self.base.migrer()
-        self.assertEqual(self.base.valeur("SELECT COUNT(*) FROM schema_version"), 1)
+        self.assertEqual(self.base.valeur("SELECT COUNT(*) FROM schema_version"), VERSION_SCHEMA)
 
 
 class TestConcours(TestAvecBase):

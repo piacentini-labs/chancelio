@@ -51,9 +51,9 @@ class TestDates(unittest.TestCase):
 
 class TestExpirationEnBase(TestAvecBase):
     def test_concours_expire_et_tache_expiree(self):
-        cid = self.concours(date_limite="2026-10-20")
+        cid = self.concours(date_limite="2099-10-20")
         self.assertEqual(len(self.depot.taches()), 1)
-        n = self.depot.expirer_concours(ref=date(2026, 10, 21))
+        n = self.depot.expirer_concours(ref=date(2099, 10, 21))
         self.assertEqual(n, 1)
         self.assertEqual(self.depot.concours(cid)["statut"], "expire")
         self.assertEqual(self.depot.taches(), [])

@@ -228,6 +228,13 @@ CREATE INDEX IF NOT EXISTS idx_file_statut          ON file_decouverte(statut);
 
 MIGRATIONS: list[tuple[int, str, str]] = [
     (1, "Schéma initial", SCHEMA_V1),
+    (2, "Justifications, alertes et pays des sources", """
+ALTER TABLE conditions ADD COLUMN justifications TEXT;
+ALTER TABLE conditions ADD COLUMN alertes TEXT;
+ALTER TABLE concours ADD COLUMN publie_le TEXT;
+ALTER TABLE sources ADD COLUMN pays TEXT;
+ALTER TABLE file_decouverte ADD COLUMN publie_le TEXT;
+"""),
 ]
 VERSION_SCHEMA = MIGRATIONS[-1][0]
 
@@ -298,6 +305,8 @@ class Base:
 
     def migrer(self):
         actuelle = self.version()
+        if 0 < actuelle < VERSION_SCHEMA:
+            self.sauvegarder()  # copie de la base avant toute transformation
         for num, description, sql in MIGRATIONS:
             if num <= actuelle:
                 continue

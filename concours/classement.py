@@ -41,6 +41,10 @@ def calculer_score(c: dict, cond: dict | None = None, fiabilite_source: int | No
 
     detail["gratuit"] = {"oui": 15, "inconnu": 5, "non": 0}[c.get("gratuit") or "inconnu"]
     detail["belgique"] = {"oui": 15, "inconnu": 6, "non": 0}[c.get("eligible_belgique") or "inconnu"]
+    justifs = cond.get("justifications") or {}
+    for cle, poste in (("gratuit", "gratuit"), ("eligible_belgique", "belgique")):
+        if (c.get(cle) or "inconnu") == "inconnu" and (justifs.get(cle) or {}).get("confiance") == "probable":
+            detail[poste] = 10  # indice favorable, à confirmer
 
     if cond.get("verifie_par_utilisateur"):
         detail["reglement"] = 10

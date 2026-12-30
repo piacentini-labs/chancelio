@@ -6,7 +6,8 @@
     "actif": true,
     "fiabilite": 65,
     "analyser_pages": true,
-    "description": "Agrégateur belge de concours (flux RSS public, robots.txt sans restriction vérifié le 11/10/2026). Les pages renvoient souvent vers le formulaire de l'organisateur ou d'un partenaire publicitaire."
+    "description": "Agrégateur belge de concours (flux RSS public, robots.txt sans restriction vérifié le 11/10/2026). Les pages renvoient souvent vers le formulaire de l'organisateur ou d'un partenaire publicitaire.",
+    "pays": "Belgique"
   },
   {
     "nom": "Concours.fr",
@@ -25,5 +26,125 @@
     "fiabilite": 25,
     "analyser_pages": false,
     "description": "Articles de presse belge mentionnant des concours. Désactivée par défaut : beaucoup de résultats ne sont pas des concours et les liens passent par une redirection Google. Les éléments sont créés à partir du flux, sans ouvrir les pages."
+  },
+  {
+    "nom": "Échantillons gratuits — divers",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-divers",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Échantillons gratuits — voyages",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-voyages",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Échantillons gratuits — high-tech et électroménager",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-electromenagers",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Échantillons gratuits — bébé et enfant",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-bebe",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Échantillons gratuits — beauté",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-beaute",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Échantillons gratuits — alimentation",
+    "type": "page",
+    "url": "https://www.echantillonsgratuits.be/concours-belgique/concours-alimentation",
+    "motif_liens": "echantillonsgratuits\\.be/concours-belgique/(?!concours-(beaute|bebe|alimentation|electromenagers|voyages|divers)/?$|concours-[a-z]+/page|page)[^?#]+",
+    "actif": true,
+    "fiabilite": 75,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Fiche résumée par concours (date limite, organisateur, zone). robots.txt sans restriction vérifié le 30/12/2026."
+  },
+  {
+    "nom": "Moustique — concours",
+    "type": "page",
+    "url": "https://www.moustique.be/concours/",
+    "motif_liens": "moustique\\.be/concours/20\\d\\d/",
+    "actif": true,
+    "fiabilite": 80,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Concours organisés par le magazine. robots.txt et conditions générales consultés le 30/12/2026 : pas d'interdiction relevée."
+  },
+  {
+    "nom": "Flair — concours",
+    "type": "page",
+    "url": "https://www.flair.be/fr/actions/concours/",
+    "motif_liens": "flair\\.be/fr/actions/[^/]*(gagn|concours-)[^/]*/?$",
+    "actif": false,
+    "fiabilite": 80,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Désactivée : conditions d'utilisation du site à lire avant de l'activer."
+  },
+  {
+    "nom": "Femmes d'Aujourd'hui — concours",
+    "type": "page",
+    "url": "https://www.femmesdaujourdhui.be/concours/",
+    "motif_liens": "femmesdaujourdhui\\.be/concours/[^/]+/?$",
+    "actif": false,
+    "fiabilite": 80,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Désactivée : conditions d'utilisation du site à lire avant de l'activer."
+  },
+  {
+    "nom": "Gaël — concours",
+    "type": "page",
+    "url": "https://www.gael.be/concours/",
+    "motif_liens": "gael\\.be/concours/(?!page)[^/]+/?$",
+    "actif": false,
+    "fiabilite": 80,
+    "analyser_pages": true,
+    "pays": "Belgique",
+    "depuis": 2,
+    "description": "Site belge. Désactivée : conditions d'utilisation du site à lire avant de l'activer."
   }
 ]

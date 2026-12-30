@@ -92,27 +92,30 @@ _RE_DATE_NUM = re.compile(r"(?<!\d)(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4}|\d{2})(?
 _RE_DATE_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 
 
-def trouver_dates(texte: str, ref: date | None = None) -> list[tuple[int, date]]:
-    """Retourne (position, date) pour toutes les dates reconnues dans le texte."""
-    ref = ref or aujourd_hui()
-    t = sans_accents(texte).lower()
-    res: list[tuple[int, date]] = []
+def _dates_situees(t: str, ref: date) -> list[tuple[int, int, date]]:
+    """(début, fin, date) de chaque date d'un texte déjà en minuscules sans accents."""
+    res: list[tuple[int, int, date]] = []
     for m in _RE_DATE_ISO.finditer(t):
         try:
-            res.append((m.start(), date(int(m.group(1)), int(m.group(2)), int(m.group(3)))))
+            res.append((m.start(), m.end(), date(int(m.group(1)), int(m.group(2)), int(m.group(3)))))
         except ValueError:
             pass
     for m in _RE_DATE_NUM.finditer(t):
         d = _construire_date(int(m.group(1)), int(m.group(2)), int(m.group(3)), ref)
         if d:
-            res.append((m.start(), d))
+            res.append((m.start(), m.end(), d))
     for m in _RE_DATE_TEXTE.finditer(t):
         annee = int(m.group(3)) if m.group(3) else None
         d = _construire_date(int(m.group(1)), MOIS[m.group(2)], annee, ref)
         if d:
-            res.append((m.start(), d))
-    res.sort(key=lambda x: x[0])
+            res.append((m.start(), m.end(), d))
+    res.sort()
     return res
+
+
+def trouver_dates(texte: str, ref: date | None = None) -> list[tuple[int, date]]:
+    """Retourne (position, date) pour toutes les dates reconnues dans le texte."""
+    return [(d, j) for d, _, j in _dates_situees(sans_accents(texte).lower(), ref or aujourd_hui())]
 
 
 def parse_date_fr(texte: str, ref: date | None = None) -> date | None:
@@ -123,6 +126,17 @@ def parse_date_fr(texte: str, ref: date | None = None) -> date | None:
     return dates[0][1] if dates else None
 
 
+# Échéances qui ne sont pas la fin des participations (retrait du lot, réponse du gagnant, validité d'un bon)
+_RE_AUTRE_ECHEANCE = re.compile(
+    r"\b(reclam\w*|retir\w*|livr\w*|utilis\w*|repondre|echang\w*|"
+    r"(bons?|cheques?|cartes?|billets?|tickets?|offre|entrees?)\b[^.\n]{0,40}\bvalables?|a depenser)\b")
+# Dates d'un événement (« du 8 au 17 janvier » pour un salon) : ce n'est pas la fin du concours
+_RE_EVENEMENT = re.compile(r"\b(exposition|expo|salon|festival|spectacle|foire|sejour|visible|a l'affiche|se tient|se tiendra)\b")
+_RE_PARTICIPER = re.compile(r"\b(particip\w*|inscri\w*|jouez|jouer|tentez|fin du (concours|jeu)|date limite)\b")
+_RE_TIRAGE = re.compile(r"\b(tirage|tires? au sort|gagnants?|resultats?|publie)\b")
+_RE_CONTEXTE_JEU = re.compile(r"\b(concours|jeu|jeux|particip\w*|inscri\w*|jouez|jouer)\b")
+
+
 def extraire_date_limite(texte: str, ref: date | None = None) -> date | None:
     """Cherche une date limite annoncée par un mot-clé. Ne devine jamais :
     sans mot-clé explicite, retourne None."""
@@ -131,14 +145,32 @@ def extraire_date_limite(texte: str, ref: date | None = None) -> date | None:
     ref = ref or aujourd_hui()
     t = sans_accents(texte).lower()
     candidates: list[date] = []
-    for pos, d in trouver_dates(texte, ref):
-        contexte = t[max(0, pos - 70):pos]
-        if any(mot in contexte for mot in MOTS_DATE_LIMITE):
-            candidates.append(d)
+    evenements: set[date] = set()
+    annoncee = False
+    fin_precedente = 0
+    for debut, fin, d in _dates_situees(t, ref):
+        # Le mot-clé doit se trouver entre la date précédente et celle-ci : dans « fin le 3 janvier,
+        # tirage le 10 janvier », « fin » ne concerne que la première.
+        contexte = t[max(0, fin_precedente, debut - 70):debut]
+        large = t[max(0, debut - 160):debut]
+        phrase = re.split(r"[.!?]\s|\n", large)[-1]
+        mot_cle = any(mot in contexte for mot in MOTS_DATE_LIMITE)
+        periode = bool(re.search(r"\b(du|entre le)\b[^.\n]{0,60}\b(au|et le)\s+(\w+di\s+|dimanche\s+)?$", large))
+        fin_precedente = fin
+        if not (mot_cle or periode) or _RE_AUTRE_ECHEANCE.search(phrase):
             continue
-        # « du 1er au 31 octobre » : la seconde date est la fin
-        if re.search(r"\bdu\b[^.]{0,40}\bau\s*$", contexte):
-            candidates.append(d)
+        if not mot_cle and _RE_TIRAGE.search(contexte):
+            continue
+        if _RE_EVENEMENT.search(phrase) and not _RE_PARTICIPER.search(contexte):
+            evenements.add(d)  # date de l'exposition ou du festival, pas du concours
+            continue
+        if not mot_cle and not _RE_CONTEXTE_JEU.search(large):
+            continue
+        candidates.append(d)
+        annoncee = annoncee or bool(_RE_PARTICIPER.search(contexte))
+    if not annoncee:
+        # la même date répétée ailleurs sans le mot « exposition » reste celle de l'événement
+        candidates = [d for d in candidates if d not in evenements]
     if not candidates:
         return None
     # La date limite la plus tardive annoncée par un mot-clé (période de jeu)

@@ -13,40 +13,65 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .outils import extraire_date_limite, extraire_montants, jours_restants, sans_accents
+from . import fiabilite
+from .outils import extraire_date_limite, jours_restants, sans_accents
 
 # ------------------------------------------------------------ types de lots
 TYPES_LOTS = {
     "argent":        (("cheque", "virement", "cash", "argent", "euros en especes", "carte prepayee", "paypal"), 1.0),
-    "high-tech":     (("smartphone", "iphone", "samsung galaxy", "ordinateur", "pc portable", "laptop", "macbook",
-                       "tablette", "ipad", "televiseur", "tv ", "television", "ecouteurs", "airpods", "casque",
-                       "montre connectee", "garmin", "apple watch", "enceinte", "sonos", "camera", "gopro",
-                       "appareil photo", "drone", "trottinette electrique", "velo electrique", "dyson", "robot aspirateur"), 0.9),
-    "jeux video":    (("playstation", "ps5", "xbox", "nintendo", "switch", "console", "jeu video", "steam deck"), 0.9),
-    "voiture":       (("voiture", "vehicule", "automobile", "scooter", "moto"), 0.7),
-    "electromenager": (("machine a cafe", "nespresso", "thermomix", "robot cuiseur", "airfryer", "friteuse",
-                        "aspirateur", "lave-vaisselle", "refrigerateur", "four", "kitchenaid", "blender", "electromenager"), 0.75),
-    "bon d'achat":   (("bon d'achat", "bons d'achat", "carte cadeau", "cartes cadeaux", "e-carte", "cheque cadeau",
-                       "cheques cadeaux", "gift card", "voucher"), 0.6),
-    "mode/luxe":     (("sac", "montre", "bijou", "parfum", "lunettes", "maroquinerie", "vetements", "sneakers", "luxe"), 0.6),
-    "billets/sorties": (("place", "places", "billet", "billets", "tickets", "concert", "festival", "spectacle",
-                         "match", "cinema", "entrees", "pass "), 0.35),
-    "voyage":        (("voyage", "sejour", "week-end", "weekend", "citytrip", "city trip", "croisiere", "nuit", "nuits",
+    "smartphone":    (("smartphone", "iphone", "samsung galaxy", "google pixel", "telephone portable", "gsm"), 0.95),
+    "ordinateur":    (("ordinateur", "pc portable", "pc gamer", "laptop", "macbook", "imac", "chromebook"), 0.9),
+    "televiseur":    (("televiseur", "tv", "television", "videoprojecteur", "home cinema"), 0.85),
+    "high-tech":     (("tablette", "ipad", "ecouteurs", "airpods", "casque audio", "casque bluetooth", "casque",
+                       "montre connectee", "montre garmin", "montre sport", "garmin", "apple watch", "enceinte", "sonos",
+                       "camera", "gopro", "appareil photo", "drone", "trottinette electrique", "velo electrique",
+                       "lunettes connectees", "meta ray-ban", "high-tech"), 0.9),
+    "jeux video":    (("playstation", "ps5", "ps6", "xbox", "nintendo", "switch", "console", "jeu video", "jeux video",
+                       "steam deck"), 0.9),
+    "voiture":       (("voiture", "vehicule", "automobile", "scooter", "moto", "citadine", "suv"), 0.7),
+    "immobilier":    (("maison a gagner", "une maison", "appartement", "studio a gagner", "bien immobilier"), 0.3),
+    "electromenager": (("machine a cafe", "machine expresso", "machine a expresso", "nespresso", "thermomix",
+                        "robot cuiseur", "robot de cuisine", "robot lave-vitre", "robot aspirateur", "airfryer", "friteuse",
+                        "aspirateur", "lave-vaisselle", "lave-linge", "refrigerateur", "four", "kitchenaid", "blender",
+                        "dyson", "grille-pain", "bouilloire", "electromenager"), 0.75),
+    "bon d'achat":   (("bon d'achat", "bons d'achat", "bon d'achats", "bons d'achats", "carte cadeau", "cartes cadeaux",
+                       "carte-cadeau", "cartes-cadeaux", "e-carte", "cheque cadeau", "cheques cadeaux", "cheque-cadeau",
+                       "cheques-cadeaux", "gift card", "voucher", "bon shopping", "bon de", "bons de", "shopping"), 0.6),
+    "mode/luxe":     (("sac", "montre", "bijou", "bijoux", "parfum", "lunettes", "maroquinerie", "vetement", "sneaker",
+                       "chaussure", "basket", "tenue", "robe", "manteau", "luxe"), 0.6),
+    "billet d'avion": (("billet d'avion", "billets d'avion", "vol aller-retour", "vols aller-retour", "aller-retour"), 0.3),
+    "billets/sorties": (("place", "billet", "ticket", "duo-ticket", "concert", "festival", "spectacle",
+                         "match", "cinema", "entree", "pass"), 0.35),
+    "voyage":        (("voyage", "sejour", "week-end", "weekend", "citytrip", "city trip", "croisiere", "nuit",
                        "hotel", "vacances", "escapade", "spa"), 0.2),
+    "maison/jardin": (("canape", "meuble", "matelas", "literie", "barbecue", "poele", "casserole", "vaisselle", "bougie",
+                       "decoration", "sapin", "fleurs", "jardin", "bricolage", "linge de lit"), 0.45),
     "beaute":        (("cosmetique", "maquillage", "soin", "creme", "coffret beaute", "shampoing"), 0.35),
     "alimentation":  (("chocolat", "biere", "vin", "panier gourmand", "repas", "restaurant", "box repas", "bouteille",
                        "champagne", "colis gourmand", "cafe"), 0.15),
-    "livres/culture": (("livre", "livres", "bd", "roman", "abonnement", "dvd", "vinyle"), 0.3),
+    "livres/culture": (("livre", "bd", "roman", "magazine", "dvd", "vinyle", "album"), 0.3),
 }
 FACILITE_REVENTE_DEFAUT = 0.3
+_RE_TYPES = {type_lot: re.compile(r"(?<![\w-])(" + "|".join(re.escape(m) for m in sorted(mots, key=len, reverse=True)) +
+                                  r")(?:s|x)?(?!\w)") for type_lot, (mots, _) in TYPES_LOTS.items()}
 
 
 def classer_lot(texte: str) -> tuple[str, float]:
-    t = " " + sans_accents(texte or "").lower() + " "
-    for type_lot, (mots, facilite) in TYPES_LOTS.items():
-        if any(m in t for m in mots):
-            return type_lot, facilite
-    return "autre", FACILITE_REVENTE_DEFAUT
+    """Le lot est la première chose nommée : « canapé 4 places » est un canapé, pas des places.
+    À position égale, l'expression la plus longue l'emporte (« montre connectée » avant « montre »)."""
+    t = sans_accents(texte or "").lower()
+    trouves = [(m.start(), -len(m.group(1)), type_lot) for type_lot, rx in _RE_TYPES.items() if (m := rx.search(t))]
+    # une somme n'est le lot que si elle est gagnée directement (« gagnez 200 € », « 500 € à gagner »)
+    montant = re.search(r"(?:^\W*|\b(?:gagne[zr]?|remporte[zr]?|gagner|jusqu'a)\s*:?\s+)\d[\d .]*\s*(?:€|euros?\b)", t)
+    if montant and (not trouves or montant.start() < min(trouves)[0]) and not re.search(r"valeur|bon|carte|cheque", t[:montant.start()]):
+        suite = t[montant.end():montant.end() + 40]
+        type_lot = "bon d'achat" if re.match(r"\s*(de shopping|chez|a depenser|d'achats?|de courses|de reduction)", suite) else "argent"
+        if type_lot != "argent" or not trouves:
+            return type_lot, TYPES_LOTS[type_lot][1]
+    if not trouves:
+        return "autre", FACILITE_REVENTE_DEFAUT
+    type_lot = min(trouves)[2]
+    return type_lot, TYPES_LOTS[type_lot][1]
 
 
 def facilite_revente(type_lot: str) -> float:
@@ -57,9 +82,6 @@ def facilite_revente(type_lot: str) -> float:
 _RE_LOT = re.compile(
     r"(?:gagne[zr]?|remportez|remporter|a gagner\s*:?|lots? a gagner\s*:?|a remporter\s*:?|tentez de gagner|"
     r"pour gagner|vous offre|vous offrent|on vous offre|fait gagner|font gagner)\s+(.{3,140}?)(?:\s*[!?\n]|\.\s|\s+-\s|$)")
-_RE_VALEUR = re.compile(
-    r"(?:d'une valeur|valeur (?:commerciale|unitaire|totale|indicative|estimee)?|valeur de|valeur :|valant|d'une valeur totale)"
-    r"[^0-9€]{0,25}((?:€\s*)?\d[\d .  ]*(?:,\d{1,2})?\s*(?:€|eur(?:os?)?)?)")
 _RE_NB_LOTS = re.compile(r"(?<![\d,.])(\d{1,4})\s+(?:lots?|gagnants?|exemplaires|bons|places|duos|coffrets|cartes|packs)\b")
 
 
@@ -98,6 +120,8 @@ class Analyse:
     duree_estimee_min: int = 3
     termine: bool = False
     extraits: list = field(default_factory=list)
+    justifications: dict = field(default_factory=dict)
+    alertes: list = field(default_factory=list)
 
 
 PAYS = {
@@ -129,6 +153,13 @@ MOTS_TERMINE = ("concours est termine", "concours termine", "jeu est termine", "
                 "jeu-concours est termine", "action est terminee", "offre expiree", "concours est desormais clos")
 
 
+_RE_RESEAU_SOCIAL = re.compile(
+    r"\b(likez|liker|like (ce|cette|la|le) \w+|aimez (notre|la) page|partagez (cette|ce|notre|la) (publication|post|photo|video)|"
+    r"commentez|commenter|taguez|tagguez|tag \d+ ami|identifiez? (un|une|deux|\d|vos) (ami|amie|amis|personne)|"
+    r"identifiant un ami|abonnez-vous a (notre|nos) (compte|page)|suivez[- ](notre|nos) (compte|page)|"
+    r"(suivre|suivez|suis|abonnez-vous a) @\w+|en commentaire)\b")
+
+
 def analyser_texte(texte: str, titre: str = "", captcha_html: bool = False, nb_formulaires: int = 0,
                    ref: date | None = None) -> Analyse:
     a = Analyse()
@@ -146,70 +177,42 @@ def analyser_texte(texte: str, titre: str = "", captcha_html: bool = False, nb_f
             idx = sans_accents(brut).lower().find(lot)
             a.titre_lot = (brut[idx:idx + len(lot)] if idx >= 0 else lot)[:200]
             break
-    valeurs = []
-    for m in _RE_VALEUR.finditer(t):
-        valeurs += extraire_montants(m.group(1) if ("€" in m.group(1) or "eur" in m.group(1)) else m.group(1) + " €")
-    if valeurs:
-        a.valeur = max(valeurs)
-        a.valeur_verifiable = True
-    elif a.titre_lot:
-        mt = extraire_montants(sans_accents(a.titre_lot).lower())
-        if mt:
-            a.valeur = max(mt)
-            a.valeur_verifiable = True
+    v = fiabilite.evaluer_valeur(titre, texte or "", a.titre_lot)
+    if v:
+        a.valeur, a.valeur_verifiable = v["valeur"], True
+        a.justifications["valeur"] = v
     m = _RE_NB_LOTS.search(t)
     if m:
         a.nb_lots = int(m.group(1))
-    a.lot_type, _ = classer_lot(a.titre_lot or titre or "")
-    if a.lot_type == "autre":
-        a.lot_type, _ = classer_lot(t[:1500])
+    for source in (titre, a.titre_lot, t[:400]):
+        a.lot_type, _ = classer_lot(source or "")
+        if a.lot_type != "autre":
+            break
 
     a.date_limite = extraire_date_limite(brut, ref)
 
     # --- gratuité
-    gratuit_explicite = _contient(t_esp, ("sans obligation d'achat", "aucune obligation d'achat", "sans achat",
-                                          "aucun achat", "gratuit", "gratuitement", "participation libre",
-                                          "sans aucune obligation", "n'est soumise a aucune obligation d'achat"))
-    t_sans_gratuit = t_esp
-    for expr in ("sans obligation d'achat", "aucune obligation d'achat", "sans achat", "aucun achat n'est",
-                 "aucun achat", "n'est soumise a aucune obligation d'achat"):
-        t_sans_gratuit = t_sans_gratuit.replace(expr, " ")
-    payant_fort = _contient(t_sans_gratuit, ("achat obligatoire", "obligation d'achat", "preuve d'achat",
-                                             "ticket de caisse", "code-barre", "code barre", "code-barres",
-                                             "avec achat", "pour tout achat", "des l'achat", "lors de l'achat",
-                                             "sms surtaxe", "appel surtaxe", "numero surtaxe", "frais de participation",
-                                             "participation payante", " 0900", " 0901", " 0902", " 0903", " 0904",
-                                             " 0905", " 0906", "1 euro par sms", "€/sms", "€ / sms", "eur/sms",
-                                             "€/appel", "€/min"))
-    if payant_fort and gratuit_explicite:
-        a.gratuit = "inconnu"
+    # (le réseau social est détecté plus bas, mais sert d'indice ici)
+    a.reseau_social = bool(_RE_RESEAU_SOCIAL.search(t))
+    g = fiabilite.evaluer_gratuite(brut, a.reseau_social)
+    a.gratuit = g["valeur"]
+    a.achat_obligatoire = a.gratuit == "non"
+    a.justifications["gratuit"] = g
+    if a.gratuit == "non":
+        a.extraits.append("Achat, frais ou abonnement : « " + g["extrait"] + " »")
+    elif " / " in g["extrait"]:
         a.extraits.append("Gratuité ambiguë : mention gratuite ET mention d'achat/frais.")
-    elif payant_fort:
-        a.gratuit = "non"
-        a.achat_obligatoire = True
-        a.extraits.append("Achat ou frais obligatoires détectés.")
-    elif gratuit_explicite:
-        a.gratuit = "oui"
 
     # --- éligibilité belge
     for cle, nom in PAYS.items():
         if cle in t_esp and nom not in a.pays:
             a.pays.append(nom)
-    exclusion_be = _contient(t_esp, ("hors belgique", "sauf belgique", "sauf la belgique", "exclusion de la belgique",
-                                     "excepte la belgique", "a l'exception de la belgique", "belgique exclue"))
-    inclusion_be = _contient(t_esp, ("belgique", "belge", "benelux", "union europeenne", "monde entier",
-                                     "tous pays", "toute l'europe", "tout pays", "espace economique europeen"))
-    restriction_autre = re.search(
-        r"(reserve|ouvert|accessible|destine)[^.]{0,60}(france metropolitaine|residents? (francais|suisses|canadiens|luxembourgeois)|"
-        r"domicilie[es]* en (france|suisse)|residant en (france|suisse)|resident en (france|suisse)|quebec)", t)
-    if exclusion_be:
-        a.eligible_belgique = "non"
-        a.extraits.append("Belgique explicitement exclue.")
-    elif inclusion_be:
-        a.eligible_belgique = "oui"
-    elif restriction_autre or "france metropolitaine" in t_esp:
-        a.eligible_belgique = "non"
-        a.extraits.append("Réservé à d'autres pays (" + (restriction_autre.group(2) if restriction_autre else "France métropolitaine") + ").")
+    b = fiabilite.evaluer_belgique(brut)
+    a.eligible_belgique = b["valeur"]
+    a.justifications["eligible_belgique"] = b
+    if b["valeur"] == "non":
+        a.extraits.append("Belgique exclue ou autre pays : « " + b["extrait"] + " »")
+    a.alertes = fiabilite.reperer_alertes(brut)
 
     # --- automatisation (au niveau de la phrase)
     autorise = interdit = mention = False
@@ -248,10 +251,6 @@ def analyser_texte(texte: str, titre: str = "", captcha_html: bool = False, nb_f
     a.question_culture = _contient(t_esp, ("repondez a la question", "repondre a la question", "trouvez la bonne reponse",
                                            "bonne reponse", "quiz", "devinette", "question :", "questionnaire",
                                            "repondre correctement"))
-    a.reseau_social = bool(re.search(
-        r"\b(likez|liker|aimez (notre|la) page|partagez (cette|ce|notre|la) (publication|post|photo|video)|commentez|"
-        r"taguez|tagguez|identifiez (un|une|deux|\d|vos) (ami|amie|amis|personne)|abonnez-vous a (notre|nos) (compte|page)|"
-        r"suivez[- ](notre|nos) (compte|page)|en commentaire)\b", t))
     a.compte_requis = bool(re.search(
         r"(connectez-vous|identifiez-vous|creez (un|votre) compte|inscrivez-vous sur le site)[^.]{0,40}pour (participer|jouer)|"
         r"compte (client )?obligatoire|vous devez (etre|vous) (connecte|inscrit|identifie)|reserve aux (membres|clients inscrits)|"
@@ -271,7 +270,8 @@ def analyser_texte(texte: str, titre: str = "", captcha_html: bool = False, nb_f
         n = 1 if m.group(1) in ("une", "un") else int(m.group(1))
         a.nb_participations = max(1, min(n, 50))
         a.periode = {"jour": "jour", "semaine": "semaine"}.get(m.group(2), "total")
-    elif _contient(t_esp, ("participer chaque jour", "participez chaque jour", "tous les jours", "chaque jour")):
+    elif _contient(t_esp, ("participer chaque jour", "participez chaque jour", "participer tous les jours", "participez tous les jours",
+                          "rejouez chaque jour", "rejouer chaque jour")):
         a.periode = "jour"
 
     # --- mode de participation
@@ -314,22 +314,41 @@ def analyser_concours(texte_page: str, titre: str = "", texte_reglement: str = "
     Les obstacles pratiques (question, réseau social, compte, mode d'envoi...) sont lus sur
     la page de participation uniquement : un règlement mentionne souvent « par courrier »
     ou « connectez-vous » pour d'autres raisons (réclamations, données personnelles).
-    Les aspects juridiques (gratuité, pays, automatisation, fréquence, dates) utilisent tout.
+    Pour la gratuité et les pays, le règlement fait foi dès qu'il se prononce ; la page complète.
     """
     a = analyser_texte(texte_page, titre, captcha_html, nb_formulaires, ref)
-    if not texte_reglement:
-        return a
-    tout = analyser_texte(texte_page + "\n" + texte_reglement, titre, captcha_html, nb_formulaires, ref)
-    for cle in ("automatisation", "gratuit", "achat_obligatoire", "eligible_belgique", "pays", "age_minimum",
-                "extraits"):
-        setattr(a, cle, getattr(tout, cle))
-    if tout.nb_participations != 1 or tout.periode != "total":
-        a.nb_participations, a.periode = tout.nb_participations, tout.periode
-    a.date_limite = a.date_limite or tout.date_limite
-    if a.valeur is None and tout.valeur is not None:
-        a.valeur, a.valeur_verifiable = tout.valeur, tout.valeur_verifiable
-    a.nb_lots = a.nb_lots or tout.nb_lots
-    a.question_subsidiaire = a.question_subsidiaire or "question subsidiaire" in sans_accents(texte_reglement).lower()
+    fiche = fiabilite.lire_fiche(texte_page, ref)
+    if fiche.get("belgique") and a.eligible_belgique == "inconnu":
+        a.eligible_belgique = "oui"
+        a.justifications["eligible_belgique"] = fiabilite.justification("oui", "sure", "Ouvert à : " + fiche["belgique"], "fiche")
+    if fiche.get("date_limite"):
+        a.date_limite = fiche["date_limite"]
+    if fiche.get("valeur") and a.justifications.get("valeur", {}).get("origine") != "titre":
+        a.valeur, a.valeur_verifiable = fiche["valeur"], True
+        a.justifications["valeur"] = fiabilite.justification(a.valeur, "sure", "Valeur du prix", "fiche")
+    origine_date = "fiche" if fiche.get("date_limite") else "page"
+    if texte_reglement:
+        r = analyser_texte(texte_reglement, "", False, 0, ref)
+        for cle in ("gratuit", "eligible_belgique"):
+            if getattr(r, cle) != "inconnu":
+                setattr(a, cle, getattr(r, cle))
+                a.justifications[cle] = dict(r.justifications[cle], origine="reglement")
+        a.achat_obligatoire = a.gratuit == "non"
+        tout = analyser_texte(texte_page + "\n" + texte_reglement, titre, captcha_html, nb_formulaires, ref)
+        a.automatisation = tout.automatisation
+        a.pays, a.extraits, a.alertes = tout.pays, tout.extraits, tout.alertes
+        a.age_minimum = r.age_minimum or a.age_minimum
+        if r.nb_participations != 1 or r.periode != "total":
+            a.nb_participations, a.periode = r.nb_participations, r.periode
+        if a.date_limite is None and r.date_limite:
+            a.date_limite, origine_date = r.date_limite, "reglement"
+        if a.valeur is None and r.valeur is not None:
+            a.valeur, a.valeur_verifiable = r.valeur, r.valeur_verifiable
+            a.justifications["valeur"] = dict(r.justifications["valeur"], origine="reglement")
+        a.nb_lots = a.nb_lots or r.nb_lots
+        a.question_subsidiaire = a.question_subsidiaire or "question subsidiaire" in sans_accents(texte_reglement).lower()
+    if a.date_limite:
+        a.justifications["date_limite"] = fiabilite.justification(a.date_limite.isoformat(), "sure", "", origine_date)
     return a
 
 

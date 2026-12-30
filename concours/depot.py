@@ -30,6 +30,7 @@ PARAMETRES_DEFAUT = {
     "sauvegarde_auto": "1",
     "masquer_non_eligibles": "1",
     "max_elements_par_source": "40",
+    "age_max_annonce_jours": "120",
     "derniere_decouverte": "",
     "derniere_sauvegarde_auto": "",
 }
@@ -120,13 +121,14 @@ class Depot:
         "valeur_estimee", "valeur_verifiable", "nb_lots", "nb_participants_connu", "gratuit", "eligible_belgique",
         "mode_participation", "statut", "vu", "duree_estimee_min", "nb_participations_autorisees",
         "periode_participation", "motif_confirmation", "notes", "derniere_verification", "nb_echecs_acces",
-        "derniere_erreur", "source_id",
+        "derniere_erreur", "source_id", "publie_le",
     }
     COLONNES_CONDITIONS = {
         "texte", "url_reglement", "empreinte", "analyse_le", "automatisation", "methode_autorisee",
         "verifie_par_utilisateur", "verifie_le", "achat_obligatoire", "consentement_requis", "consentement_donne",
         "captcha", "question_creative", "question_subsidiaire", "question_culture", "reseau_social",
         "robots_interdit", "compte_requis", "age_minimum", "pays_mentionnes", "extraits", "motifs_supplementaires",
+        "justifications", "alertes",
     }
 
     def __init__(self, base: Base | None = None):
@@ -149,21 +151,33 @@ class Depot:
         self._charger_sources_defaut()
 
     def _charger_sources_defaut(self):
-        if self.parametre("sources_defaut_chargees") == "1":
-            return
+        """Ajoute les sources livrées avec l'application. Chaque source porte la version qui l'a introduite :
+        une mise à jour n'ajoute que les nouvelles, sans faire revenir celles que l'utilisateur a supprimées."""
+        chargee = self.parametre_int("sources_defaut_chargees", 0)
         f = chemins.fichier_sources_defaut()
-        if f.is_file():
-            try:
-                for s in json.loads(f.read_text(encoding="utf-8")):
-                    try:
-                        self.ajouter_source(s["nom"], s["type"], s.get("url"), actif=s.get("actif", True),
-                                            fiabilite=s.get("fiabilite", 50), description=s.get("description"),
-                                            motif_liens=s.get("motif_liens"), analyser_pages=s.get("analyser_pages", True))
-                    except ErreurMetier:
-                        pass
-            except (ValueError, KeyError) as e:
-                log.error("Fichier des sources par défaut invalide : %s", e)
-        self.definir_parametre("sources_defaut_chargees", "1")
+        if not f.is_file():
+            return
+        try:
+            sources = json.loads(f.read_text(encoding="utf-8"))
+            for s in sources:
+                if s.get("depuis", 1) <= chargee:
+                    if s.get("pays"):  # information ajoutée en version 2 aux sources déjà présentes
+                        with self.base.transaction() as c:
+                            c.execute("UPDATE sources SET pays=? WHERE nom=? AND pays IS NULL", (s["pays"], s["nom"]))
+                    continue
+                try:
+                    self.ajouter_source(s["nom"], s["type"], s.get("url"), actif=s.get("actif", True),
+                                        fiabilite=s.get("fiabilite", 50), description=s.get("description"),
+                                        motif_liens=s.get("motif_liens"), analyser_pages=s.get("analyser_pages", True),
+                                        pays=s.get("pays"))
+                except ErreurMetier:
+                    pass
+            derniere = max((s.get("depuis", 1) for s in sources), default=1)
+        except (ValueError, KeyError) as e:
+            log.error("Fichier des sources par défaut invalide : %s", e)
+            return
+        if derniere > chargee:
+            self.definir_parametre("sources_defaut_chargees", str(derniere))
 
     def parametre(self, cle: str, defaut: str | None = None) -> str | None:
         v = self.base.valeur("SELECT valeur FROM parametres WHERE cle=?", (cle,))
@@ -212,7 +226,7 @@ class Depot:
 
     # ============================================================== sources
     def ajouter_source(self, nom, type_, url=None, actif=True, fiabilite=50, description=None,
-                       motif_liens=None, analyser_pages=True) -> int:
+                       motif_liens=None, analyser_pages=True, pays=None) -> int:
         nom = (nom or "").strip()
         if not nom:
             raise ErreurMetier("Le nom de la source est obligatoire.")
@@ -228,14 +242,14 @@ class Depot:
         if self.base.un("SELECT 1 FROM sources WHERE nom=?", (nom,)):
             raise ErreurMetier(f"Une source nommée « {nom} » existe déjà.")
         with self.base.transaction() as c:
-            cur = c.execute("INSERT INTO sources(nom, type, url, motif_liens, analyser_pages, actif, fiabilite, description, cree_le) "
-                            "VALUES (?,?,?,?,?,?,?,?,?)",
+            cur = c.execute("INSERT INTO sources(nom, type, url, motif_liens, analyser_pages, actif, fiabilite, description, pays, cree_le) "
+                            "VALUES (?,?,?,?,?,?,?,?,?,?)",
                             (nom, type_, url, motif_liens or None, 1 if analyser_pages else 0, 1 if actif else 0,
-                             int(max(0, min(100, fiabilite))), description, maintenant_iso()))
+                             int(max(0, min(100, fiabilite))), description, pays, maintenant_iso()))
             return cur.lastrowid
 
     def modifier_source(self, sid: int, **champs):
-        autorises = {"nom", "url", "motif_liens", "analyser_pages", "actif", "fiabilite", "description",
+        autorises = {"nom", "url", "motif_liens", "analyser_pages", "actif", "fiabilite", "description", "pays",
                      "derniere_execution", "dernier_statut", "derniere_erreur", "nb_echecs_consecutifs"}
         champs = {k: v for k, v in champs.items() if k in autorises}
         if "url" in champs and champs["url"]:
@@ -285,6 +299,20 @@ class Depot:
         except ValueError:
             return None
         return _dict(self.base.un("SELECT * FROM concours WHERE url_normalisee=?", (n,)))
+
+    def trouver_par_participation(self, url: str) -> dict | None:
+        """Concours menant à la même page de participation (paramètres de suivi ignorés)."""
+        try:
+            n = normaliser_url(url)
+        except ValueError:
+            return None
+        for r in self.base.tous("SELECT * FROM concours WHERE url_participation IS NOT NULL AND supprime_le IS NULL"):
+            try:
+                if normaliser_url(r["url_participation"]) == n:
+                    return dict(r)
+            except ValueError:
+                continue
+        return None
 
     def ajouter_concours(self, donnees: dict, source_id: int | None = None,
                          conditions: dict | None = None) -> tuple[int, bool]:
@@ -402,15 +430,20 @@ class Depot:
                 d["motifs_supplementaires"] = []
         else:
             d["motifs_supplementaires"] = []
+        for cle, vide in (("justifications", dict), ("alertes", list)):
+            try:
+                d[cle] = json.loads(d.get(cle) or "null") or vide()
+            except ValueError:
+                d[cle] = vide()
         return d
 
     def enregistrer_conditions(self, cid: int, champs: dict, recalculer=True):
         champs = {k: v for k, v in champs.items() if k in self.COLONNES_CONDITIONS}
         if "automatisation" in champs and champs["automatisation"] not in ("autorisee", "interdite", "ambigue", "inconnue"):
             raise ErreurMetier("Valeur d'automatisation invalide.")
-        for k in ("extraits", "motifs_supplementaires", "pays_mentionnes"):
-            if k in champs and isinstance(champs[k], (list, tuple)):
-                champs[k] = json.dumps(list(champs[k]), ensure_ascii=False)
+        for k in ("extraits", "motifs_supplementaires", "pays_mentionnes", "justifications", "alertes"):
+            if k in champs and isinstance(champs[k], (list, tuple, dict)):
+                champs[k] = json.dumps(champs[k], ensure_ascii=False)
         for k, v in list(champs.items()):
             if isinstance(v, bool):
                 champs[k] = int(v)
