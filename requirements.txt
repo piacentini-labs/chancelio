@@ -4,5 +4,5 @@ pypdf>=6,<7
 cryptography>=41
 # Trousseau de mots de passe sous Linux
 keyring>=25; sys_platform == "linux"
-# Fenêtre de participation assistée
+# Interface et participation assistée
 PySide6>=6.8,<7

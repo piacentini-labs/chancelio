@@ -1,10 +1,10 @@
-# Limites connues — version 1.0
+# Limites connues
 
 Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste à développer.
 
 ## Découverte
 - La découverte n'est **pas exhaustive** : elle lit uniquement les sources configurées (pages belges et flux fournis dans `config/sources_defaut.json`)
-  et les URL que vous ajoutez. Aucun moteur de recherche n'est interrogé (pas d'API gratuite fiable disponible).
+  et les adresses que tu ajoutes. Aucun moteur de recherche n'est interrogé (pas d'API gratuite fiable disponible).
 - L'analyse des pages repose sur des mots-clés français. Elle peut se tromper (date limite, valeur, organisateur) ;
   la fiche du concours permet de tout corriger. En cas de doute, elle répond « inconnu » plutôt que de deviner.
 - Les règlements **PDF** sont lus grâce à `pypdf` (40 premières pages). Un PDF numérisé en image reste illisible.
@@ -12,19 +12,21 @@ Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste �
 - Beaucoup d'annonces mènent à Facebook ou Instagram : leurs conditions ne sont pas lues automatiquement.
 - Les pages construites entièrement en JavaScript (sans HTML initial) sont peu ou pas analysables.
 - Les agrégateurs renvoient souvent vers des formulaires de partenaires publicitaires (collecte de données
-  marketing) : lisez les consentements avant de participer.
+  marketing) : lis les accords avant de participer.
 
 ## Participation automatisée
 - Seule la méthode « formulaire web simple » (envoi HTTP d'un formulaire HTML) est prise en charge.
-- Elle ne s'applique qu'aux concours dont le règlement autorise **explicitement** l'automatisation et que vous
-  avez vérifiés : en pratique, très peu de concours. La grande majorité passera par l'onglet manuel, comme prévu.
+- Elle ne s'applique qu'aux concours dont le règlement autorise **explicitement** l'automatisation et que tu
+  as vérifiés : en pratique, très peu de concours. La grande majorité passera par « À faire toi-même ».
 - Les formulaires en JavaScript, en plusieurs étapes, avec captcha, connexion, fichier, question ou choix
   multiple ne sont jamais automatisés (renvoi en manuel).
 - La détection de confirmation se fait sur le texte de la réponse ; sinon le statut reste « À vérifier ».
 
 ## Divers
 - La découverte automatique périodique ne fonctionne que **pendant que l'application est ouverte**.
-- Les notifications sont des fenêtres locales de l'application (pas le centre de notifications Windows).
+- Les notifications demandent que Chancelio reste ouvert, au besoin près de l'horloge.
+- L'interface n'a pas encore été essayée avec un lecteur d'écran, ni sur un bureau Linux réel.
+- « Tout supprimer » n'efface pas les copies placées ailleurs (support externe, sauvegarde de l'ordinateur).
 - Interface en français uniquement.
 - Sans phrase secrète, le profil ne peut être relu que sur l'ordinateur et le compte d'origine.
 - Le trousseau Linux est testé avec un trousseau simulé, pas encore sur un bureau Linux réel.

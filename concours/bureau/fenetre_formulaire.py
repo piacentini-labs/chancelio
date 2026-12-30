@@ -22,22 +22,13 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, Q
 from .. import formulaires
 from ..outils import domaine, maintenant_iso, sans_accents
 from ..participation_auto import MESSAGES_SUCCES
+from .theme import Theme, icone_application
 
 JS = (Path(__file__).with_name("page.js")).read_text(encoding="utf-8")
 MONDE = QWebEngineScript.ScriptWorldId.ApplicationWorld.value
 CHAMPS = set(formulaires.Champ.__dataclass_fields__)
 # « bonne chance » est souvent déjà écrit sur la page du formulaire
 SUCCES = tuple(m for m in MESSAGES_SUCCES if m != "bonne chance")
-STYLE = """
-QMainWindow, QWidget#panneau, QWidget#barre { background:#F6F7FB; color:#171B2A; }
-QLabel { color:#171B2A; } QLabel#site { font-weight:600; }
-QPushButton { padding:8px 14px; border-radius:8px; border:1px solid #C9CEDD; background:white; color:#171B2A; }
-QPushButton:hover { border-color:#6C5CE7; } QPushButton:focus { border:2px solid #6C5CE7; }
-QPushButton#principal { background:#5B4BD6; color:white; border-color:#5B4BD6; font-weight:600; }
-QPushButton:disabled { color:#8A90A3; background:#ECEEF5; }
-QTreeWidget { background:white; color:#171B2A; border:1px solid #DDE1EC; border-radius:8px; }
-QTreeWidget::item { padding:4px 2px; }
-"""
 
 
 def adresse_sure(url: QUrl) -> bool:
@@ -65,7 +56,7 @@ class FenetreFormulaire(QMainWindow):
         self.decisions = []          # [(cadre, Decision)]
         self.textes_avant = ""
         self.setWindowTitle(f"Chancelio — {demande.get('titre') or 'Participation'}")
-        self.setStyleSheet(STYLE)
+        self.setWindowIcon(icone_application())
         self.resize(1280, 860)
 
         # Profil de navigation sans nom : aucun cookie ni historique conservé après fermeture.
@@ -78,13 +69,13 @@ class FenetreFormulaire(QMainWindow):
         self.vue.setPage(self.page)
 
         self.site = QLabel()
-        self.site.setObjectName("site")
+        self.site.setProperty("role", "nom")
         self.b_retour = QPushButton("Retour")
         self.b_remplir = QPushButton("Préremplir avec mon profil")
-        self.b_remplir.setObjectName("principal")
+        self.b_remplir.setProperty("genre", "principal")
         self.b_envoye = QPushButton("J'ai envoyé ma participation")
         barre = QWidget()
-        barre.setObjectName("barre")
+        barre.setObjectName("page")
         h = QHBoxLayout(barre)
         h.addWidget(self.b_retour)
         h.addWidget(self.site, 1)
@@ -100,7 +91,7 @@ class FenetreFormulaire(QMainWindow):
         self.liste.setIndentation(12)
         self.liste.setAccessibleName("Champs du formulaire")
         panneau = QWidget()
-        panneau.setObjectName("panneau")
+        panneau.setObjectName("page")
         v = QVBoxLayout(panneau)
         v.addWidget(self.info)
         v.addWidget(self.liste, 1)
@@ -305,6 +296,8 @@ def lancer() -> int:
     demande = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     app = QApplication.instance() or QApplication(["Chancelio"])
     app.setApplicationName("Chancelio")
+    a = demande.get("apparence") or {}
+    Theme.appliquer(app, a.get("theme", "auto"), int(a.get("taille", 100)), False)
     f = FenetreFormulaire(demande)
     f.show()
     app.exec()

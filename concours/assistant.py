@@ -51,7 +51,8 @@ def preparer(depot: Depot, cid: int) -> dict:
         avis.append("L'accès depuis la Belgique n'est pas confirmé : vérifie le règlement.")
     if c["gratuit"] != "oui":
         avis.append("La gratuité n'est pas confirmée : vérifie le règlement.")
-    return {"url": url, "titre": c["titre"], "profil": profil, "avertissements": avis}
+    return {"url": url, "titre": c["titre"], "profil": profil, "avertissements": avis,
+            "apparence": {"theme": depot.parametre("theme"), "taille": depot.parametre_int("taille_texte", 100)}}
 
 
 def commande() -> list[str]:

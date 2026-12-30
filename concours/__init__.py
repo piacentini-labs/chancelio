@@ -1,5 +1,6 @@
-"""ConcoursAutomatisés — gestion locale de jeux-concours gratuits (Belgique)."""
+"""Chancelio — recherche et suivi des jeux-concours gratuits accessibles depuis la Belgique."""
 
-NOM_APPLICATION = "ConcoursAutomatisés"
-VERSION = "1.0.0"
-USER_AGENT = f"ConcoursAutomatises/{VERSION} (outil personnel; respecte robots.txt)"
+NOM_APPLICATION = "Chancelio"
+VERSION = "2.0.0"
+AUTEUR = "Jessy Piacentini"
+USER_AGENT = f"Chancelio/{VERSION} (outil personnel; respecte robots.txt)"

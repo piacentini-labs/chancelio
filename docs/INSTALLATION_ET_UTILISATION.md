@@ -1,125 +1,95 @@
 # Installation et utilisation
 
-## 1. Installation
+## 1. Installer et lancer
 
-Il faut Python 3.10 ou plus récent et les bibliothèques gratuites de `requirements.txt` :
+Il faut Python 3.10 ou plus récent (https://www.python.org/downloads/), puis, une seule fois, dans ce dossier :
 
 ```
 py -m pip install -r requirements.txt
 ```
 
-Les futures versions compilées contiendront déjà tout.
+Double-clique ensuite sur `Lancer_Chancelio.bat`. Les futures versions compilées contiendront déjà tout.
 
-Sur un autre PC sans Python : installer gratuitement Python depuis https://www.python.org/downloads/
-(laisser cochée l'option « tcl/tk and IDLE »).
+`Lancer_ConcoursAutomatises.bat` ouvre l'interface de la version 1.0, avec les mêmes données. N'ouvre pas les deux en même temps.
 
-## 2. Lancement
-
-Double-cliquez sur `Lancer_ConcoursAutomatises.bat`. Le script cherche un Python complet
-(avec Tkinter et SQLite) puis ouvre l'application sans fenêtre console.
-
-Au **premier lancement**, le dossier `donnees\` est créé automatiquement :
+Au premier lancement, le dossier `donnees\` est créé :
 
 | Élément | Emplacement |
 |---|---|
-| Base SQLite | `donnees\concours.db` |
-| Sauvegardes (quotidiennes + manuelles) | `donnees\sauvegardes\` |
-| Journal technique (sans secrets) | `donnees\journaux\application.log` |
-| Exports CSV / JSON | `donnees\exports\` |
+| Base | `donnees\concours.db` |
+| Sauvegardes | `donnees\sauvegardes\` |
+| Journal technique, sans secrets | `donnees\journaux\application.log` |
+| Exports CSV et JSON | `donnees\exports\` |
 
-Fermer puis relancer l'application ne perd aucune donnée.
+## 2. Trouver des concours
 
-## 3. Premières actions
+**Recherche de concours → Lancer la recherche** lit les sources actives. L'avancement s'affiche en bas ; l'application reste utilisable.
+Une recherche interrompue se poursuit avec **Reprendre la recherche interrompue**.
 
-1. **Paramètres** : vérifiez le pays (Belgique), les limites et la fréquence de découverte automatique.
-2. **Tableau de bord → Lancer la découverte** : les sources actives sont lues (par défaut
-   *Face à la crise — Concours Belgique* et *Concours.fr*). La barre d'état indique l'avancement ;
-   l'interface reste utilisable pendant la recherche.
-3. **Découverte des concours** : la liste est triée par score d'intérêt. Filtres : type de lot, valeur,
-   échéance, organisateur, mode de participation, confiance, catégorie, statut.
-4. **À faire manuellement** : sélectionnez une tâche → **Ouvrir le concours** (navigateur), suivez les étapes,
-   puis **J'ai participé…** ou **Marquer comme traité**. Une tâche reste dans la liste jusqu'à ce que vous la
-   traitiez ou que le concours expire.
-5. Ajoutez vos propres trouvailles : **Ajouter une URL…** ou **Importer un fichier TXT/CSV…**
-   (TXT : une URL par ligne ; CSV : colonne `url`, et facultativement `titre`).
+Pour ajouter tes trouvailles : colle une adresse, importe un fichier (TXT : une adresse par ligne ; CSV : colonne `url`, et si tu veux
+`titre`) ou choisis **Saisir à la main**.
 
-## 4. Les trois catégories
+**Concours disponibles** affiche les concours en cartes. Clique sur une carte pour voir la preuve de chaque information et corriger la
+fiche. Le filtre **Pays** retient les concours dont le règlement cite ce pays. **Afficher** donne accès aux concours terminés, écartés
+et à la corbeille.
 
-| Catégorie | Signification | Où ? |
-|---|---|---|
-| Automatisation autorisée | Règlement vérifié **par vous**, automatisation explicitement autorisée, gratuit, ouvert aux Belges, aucun obstacle humain | onglet *Automatisation autorisée* |
-| Manuel | Un obstacle impose une action humaine (captcha, question, réseau social, consentement, robots interdits, règlement défavorable…) | onglet *À faire manuellement* |
-| À vérifier | Conditions inconnues (règlement non vérifié, gratuité ou éligibilité belge non confirmée) | onglet *À faire manuellement* (motif « Règlement à lire ») |
+## 3. Participer
 
-Les concours payants ou réservés à un autre pays sont gardés mais marqués « Non éligible » (masqués par défaut).
-
-## 5. Faire passer un concours en « Automatisation autorisée »
-
-Ce n'est possible que si **le règlement l'autorise noir sur blanc** (c'est rare). Dans la fiche du concours :
-
-1. Onglet *Concours* : Gratuit = Oui, Ouvert aux résidents belges = Oui, nombre de participations autorisées.
-2. Onglet *Règlement et conditions* : cochez « J'ai lu le règlement… », Automatisation = « Autorisée
-   (explicitement) », Méthode = « Formulaire web », et cochez « Mon consentement » si le formulaire demande
-   d'accepter le règlement. Laissez décochés captcha, questions, etc. seulement s'ils sont réellement absents.
-3. Renseignez **Paramètres → Mon profil de participant** (chiffré, jamais en clair).
-4. Onglet *Automatisation autorisée* : **Simuler (sans envoi)** pour voir le formulaire qui serait rempli,
-   puis **Participer (sélection)**.
-
-Avant chaque envoi, l'application recontrôle tout. Elle n'envoie rien et renvoie le concours vers l'onglet
-manuel si : captcha, champ obligatoire inconnu, case de consentement non autorisée, mot de passe demandé,
-robots.txt défavorable, limite atteinte. Une réponse sans message de confirmation reconnu donne le statut
-« À vérifier » (jamais « Confirmée »). Pour un message de confirmation particulier, renseignez
-« Texte de confirmation attendu » dans la fiche.
-
-## 6. Participations et résultats
-
-- **Confirmée** exige une confirmation reçue ou une référence.
-- **Gagnée** exige une preuve (e-mail de l'organisateur, courrier, référence, publication officielle).
-  Le lot est alors créé automatiquement dans *Lots et revente* (statut « À recevoir »).
-- Une participation **À vérifier** bloque tout nouvel envoi automatique sur ce concours.
-- Le nombre de participations autorisées (au total / par jour / par semaine) est appliqué partout.
-
-## 7. Lots et revente
-
-- *Valeur commerciale* et *revente estimée* sont des valeurs **théoriques**, jamais comptées comme de l'argent.
-- Seule une vente marquée « Vente conclue » compte dans **Argent réellement encaissé**.
-- Montant net = prix − frais de plateforme − autres frais (envoi…) − frais du lot (port, taxe payés pour le recevoir).
-
-## 8. Sécurité et fiabilité
-
-- **ARRÊT D'URGENCE** (bouton rouge, bas à droite) : interrompt immédiatement découverte, actualisation et
-  participations ; reste actif après redémarrage jusqu'à sa désactivation.
-- Une découverte interrompue (arrêt, fermeture, coupure réseau) reprend avec **Reprendre la file**.
-- Une source indisponible n'empêche pas les autres d'être lues ; l'erreur est visible dans *Paramètres → Sources*.
-- Réseau coupé ≠ page disparue ≠ concours terminé : une coupure ne modifie rien, une page en erreur passe en
-  « Inaccessible », une page annonçant la fin passe en « Terminé ».
-- Sauvegarde automatique quotidienne (20 dernières conservées) ; **Restaurer une sauvegarde…** fait d'abord
-  une copie de sécurité de l'état actuel.
-
-## 9. Participation assistée et coffre
-
-1. **Paramètres → Mon profil de participant** : prénom, nom et e-mail au minimum.
-2. **À faire manuellement → Participer avec mon profil…** : la page du concours s'ouvre dans Chancelio.
+1. Complète ton profil : prénom, nom et e-mail au minimum.
+2. Clique sur **Participer** : la page du concours s'ouvre dans Chancelio.
 3. Choisis toi-même les cookies, puis clique sur **Préremplir avec mon profil**.
-4. Vérifie, réponds aux questions, lis et coche les accords, puis envoie toi-même le formulaire.
+4. Vérifie, réponds aux questions, lis et coche les accords, puis envoie toi-même.
 5. Clique sur **J'ai envoyé ma participation**. Elle est « confirmée » si le site affiche un message reconnu, sinon « à vérifier ».
 
-Chancelio ne clique jamais sur « Envoyer », ne coche aucune case et ne répond à aucune question. Les publicités
-facultatives déjà cochées sont décochées. Aucun cookie n'est conservé après la fermeture.
+Chancelio ne clique jamais sur « Envoyer », ne coche aucune case et ne répond à aucune question. Les publicités facultatives déjà cochées
+sont décochées. Aucun cookie n'est conservé.
 
-**Paramètres → Phrase secrète du coffre…** : nécessaire pour relire le profil sur un autre ordinateur. Une phrase oubliée
-ne peut pas être retrouvée ; il faut alors effacer le profil et le saisir à nouveau.
+Si tu participes ailleurs, utilise **Autres actions → J'ai participé…**
 
-## 10. Tests
+## 4. Automatisation
 
-`Lancer_tests.bat` exécute les 179 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
-les tests réseau utilisent un serveur local, aucun site réel n'est contacté).
+**À faire toi-même** explique pourquoi ton intervention est nécessaire et donne les étapes.
 
-## 11. Dépannage
+**Envoi autorisé** ne contient que les concours dont le règlement autorise **noir sur blanc** l'envoi automatique, ce qui est rare. Dans la fiche :
+
+1. Onglet *Modifier* : Gratuit = Oui, Ouvert aux résidents belges = Oui.
+2. Onglet *Règlement* : coche « J'ai lu le règlement… », Automatisation = « Autorisée (explicitement) », Méthode = « Formulaire web ».
+   Coche l'acceptation du règlement si le formulaire la demande.
+3. Dans **Automatisation → Envoi autorisé** : **Simuler, sans envoi**, puis **Envoyer la sélection**.
+
+Tout est contrôlé à nouveau avant chaque envoi. Au moindre doute, rien n'est envoyé.
+
+## 5. Résultats et gains
+
+- **Mes participations → Déclarer le résultat…** Un gain exige une preuve : e-mail, courrier ou publication officielle.
+- **Mes gains** suit la valeur, la date limite de réclamation, la livraison et les démarches. Tu es prévenu trois jours avant la limite.
+- La valeur d'un lot n'est jamais comptée comme de l'argent : seule une vente encaissée l'est.
+- Un vrai gain ne se paie pas : méfie-toi des frais demandés.
+
+## 6. Arrière-plan
+
+Les recherches et les notifications fonctionnent tant que Chancelio est ouvert. Dans **Paramètres → Arrière-plan**, choisis la fréquence et
+**Rester actif quand je ferme la fenêtre** : Chancelio reste alors près de l'horloge, avec **Quitter** dans son menu.
+
+**Arrêt d'urgence** stoppe toutes les connexions jusqu'à ce que tu cliques sur **Reprendre**.
+
+## 7. Données et sécurité
+
+Dans **Paramètres → Données et sécurité** :
+
+- **Phrase secrète** : nécessaire pour relire ton profil sur un autre ordinateur. Une phrase oubliée ne peut pas être retrouvée.
+- **Sauvegarder** et **Restaurer** : une sauvegarde est aussi faite chaque jour (les 20 dernières sont gardées). Une copie est faite avant
+  chaque restauration.
+- **Exporter mes données** : une copie lisible de tes données.
+- **Tout supprimer** : efface définitivement profil, accès, participations, gains, e-mails reconnus, journal, exports et sauvegardes de cet
+  ordinateur. Les copies que tu as placées ailleurs ne sont pas touchées.
+
+## 8. Dépannage
 
 | Problème | Solution |
 |---|---|
-| « Python introuvable » | Installer Python 3.10+ depuis python.org |
-| Une source est en erreur | *Paramètres → Sources* : voir « Résultat » ; elle sera réessayée à la découverte suivante |
-| Rien ne se passe au clic sur « Lancer » | L'arrêt d'urgence est peut-être actif (bandeau rouge) |
+| Python introuvable | Installe Python, puis les bibliothèques (partie 1) |
+| « Chancelio est déjà ouvert » | Regarde près de l'horloge |
+| Une source est en erreur | **Recherche de concours** : colonne « Résultat ». Elle sera réessayée |
+| Rien ne se lance | L'arrêt d'urgence est peut-être actif |
 | Erreur inattendue | Détails dans `donnees\journaux\application.log` |

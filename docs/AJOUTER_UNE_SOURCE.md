@@ -13,7 +13,7 @@ Deux types sont pris en charge, sans clé API ni abonnement.
 
 ## Depuis l'interface
 
-*Paramètres → Sources de recherche → Ajouter une source…*
+*Recherche de concours → Sources → Ajouter…*
 
 | Champ | Description |
 |---|---|

@@ -362,7 +362,7 @@ def empreinte_texte(texte: str) -> str:
 # --------------------------------------------------------- catégorisation
 
 LIBELLES_MOTIFS = {
-    "reglement_non_verifie": "Règlement à lire et à vérifier par vous",
+    "reglement_non_verifie": "Règlement à lire et à vérifier par toi",
     "eligibilite_inconnue": "Éligibilité des résidents belges non confirmée",
     "gratuite_inconnue": "Gratuité non confirmée",
     "automatisation_interdite": "Le règlement interdit la participation automatisée",
@@ -377,7 +377,7 @@ LIBELLES_MOTIFS = {
     "robots_interdit": "Le site interdit les robots (robots.txt)",
     "reseau_social": "Participation via un réseau social",
     "compte_requis": "Connexion à un compte requise",
-    "reglement_modifie": "Le règlement a changé depuis votre vérification",
+    "reglement_modifie": "Le règlement a changé depuis ta vérification",
     "formulaire_non_reconnu": "Formulaire nécessitant une vérification humaine",
     "page_inaccessible": "Page inaccessible lors de la dernière vérification",
     "participation_a_verifier": "Participation automatique à vérifier",
@@ -390,22 +390,22 @@ ETAPES_MOTIFS = {
                               "Reporter ces informations dans la fiche (bouton « Modifier la fiche »)."],
     "eligibilite_inconnue": ["Confirmer dans le règlement que les résidents belges peuvent participer."],
     "gratuite_inconnue": ["Confirmer qu'aucun achat, SMS ou appel surtaxé n'est exigé."],
-    "automatisation_interdite": ["Participer vous-même : le règlement interdit les participations automatisées."],
-    "automatisation_ambigue": ["Lire le passage du règlement sur l'automatisation ; en cas de doute, participer vous-même."],
-    "automatisation_non_autorisee": ["Participer vous-même via le formulaire de l'organisateur."],
-    "methode_non_definie": ["Choisir la méthode de participation dans la fiche ou participer vous-même."],
-    "captcha": ["Résoudre vous-même la vérification « je ne suis pas un robot »."],
+    "automatisation_interdite": ["Participer toi-même : le règlement interdit les participations automatisées."],
+    "automatisation_ambigue": ["Lire le passage du règlement sur l'automatisation ; en cas de doute, participer toi-même."],
+    "automatisation_non_autorisee": ["Participer toi-même via le formulaire de l'organisateur."],
+    "methode_non_definie": ["Choisir la méthode de participation dans la fiche ou participer toi-même."],
+    "captcha": ["Résoudre toi-même la vérification « je ne suis pas un robot »."],
     "question_creative": ["Rédiger la réponse créative demandée."],
     "question_culture": ["Répondre à la question posée."],
     "question_subsidiaire": ["Estimer la réponse à la question subsidiaire."],
-    "consentement": ["Lire les cases de consentement et ne cocher que celles que vous acceptez."],
+    "consentement": ["Lire les cases de consentement et ne cocher que celles que tu acceptes."],
     "robots_interdit": ["Le site refuse les robots : effectuer toute la participation à la main."],
-    "reseau_social": ["Participer depuis votre propre compte du réseau social indiqué (like, partage, commentaire)."],
-    "compte_requis": ["Vous connecter à votre compte personnel sur le site de l'organisateur (un seul compte, à votre nom)."],
-    "reglement_modifie": ["Relire le règlement : il a été modifié depuis votre dernière vérification."],
-    "formulaire_non_reconnu": ["Remplir le formulaire vous-même avec vos vraies coordonnées."],
-    "page_inaccessible": ["Vérifier si la page fonctionne dans votre navigateur ; sinon marquer comme traité."],
-    "participation_a_verifier": ["Vérifier dans votre boîte mail ou sur le site si la participation a bien été prise en compte."],
+    "reseau_social": ["Participer depuis ton propre compte du réseau social indiqué (like, partage, commentaire)."],
+    "compte_requis": ["Te connecter à ton compte personnel sur le site de l'organisateur (un seul compte, à ton nom)."],
+    "reglement_modifie": ["Relire le règlement : il a été modifié depuis ta dernière vérification."],
+    "formulaire_non_reconnu": ["Remplir le formulaire toi-même avec tes vraies coordonnées."],
+    "page_inaccessible": ["Vérifier si la page fonctionne dans ton navigateur ; sinon marquer comme traité."],
+    "participation_a_verifier": ["Vérifier dans ta boîte mail ou sur le site si la participation a bien été prise en compte."],
     "mode_hors_ligne": ["Envoyer la participation par le canal indiqué (e-mail, SMS gratuit ou courrier)."],
 }
 
@@ -493,7 +493,7 @@ def construire_etapes(codes: list[str], url_reglement: str | None = None) -> lis
             if e not in etapes:
                 etapes.append(e)
     if not any(c in codes for c in ("formulaire_non_reconnu", "reseau_social", "mode_hors_ligne")):
-        etapes.append("Remplir le formulaire avec vos vraies coordonnées (une seule identité : la vôtre).")
+        etapes.append("Remplir le formulaire avec tes vraies coordonnées (une seule identité : la tienne).")
     etapes.append("Valider puis conserver l'e-mail ou la page de confirmation.")
     etapes.append("Cliquer sur « J'ai participé » pour enregistrer la participation (avec la référence si disponible).")
     return etapes

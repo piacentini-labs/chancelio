@@ -6,6 +6,7 @@ import tkinter.font as tkfont
 import webbrowser
 from tkinter import messagebox, ttk
 
+from ..libelles import cle_depuis_libelle, libelle  # noqa: F401 (repris par les onglets)
 from ..outils import format_date_fr, format_euros, jours_restants, valider_url
 
 COULEURS = {
@@ -17,35 +18,6 @@ POLICE = ("Segoe UI", 10)
 POLICE_GRAS = ("Segoe UI", 10, "bold")
 POLICE_TITRE = ("Segoe UI", 14, "bold")
 POLICE_KPI = ("Segoe UI", 20, "bold")
-
-LIBELLES = {
-    "categorie": {"automatisable": "Automatisation autorisée", "manuel": "Manuel", "a_verifier": "À vérifier"},
-    "statut": {"actif": "Actif", "expire": "Expiré", "termine": "Terminé", "inaccessible": "Inaccessible",
-               "non_eligible": "Non éligible"},
-    "participation": {"en_attente": "En attente", "confirmee": "Confirmée", "gagnee": "Gagnée", "perdue": "Perdue",
-                      "annulee": "Annulée", "a_verifier": "À vérifier", "echec": "Échec"},
-    "lot": {"a_recevoir": "À recevoir", "recu": "Reçu", "a_vendre": "À vendre", "en_vente": "En vente",
-            "vendu": "Vendu", "conserve": "Conservé"},
-    "automatisation": {"autorisee": "Autorisée (explicitement)", "interdite": "Interdite", "ambigue": "Ambiguë",
-                       "inconnue": "Inconnue"},
-    "tri": {"oui": "Oui", "non": "Non", "inconnu": "Inconnu"},
-    "mode": {"formulaire": "Formulaire web", "reseau_social": "Réseau social", "email": "E-mail", "sms": "SMS",
-             "courrier": "Courrier", "inconnu": "Inconnu"},
-    "periode": {"total": "au total", "jour": "par jour", "semaine": "par semaine"},
-    "priorite": {1: "Haute", 2: "Normale", 3: "Basse"},
-}
-
-
-def libelle(groupe: str, valeur) -> str:
-    return LIBELLES.get(groupe, {}).get(valeur, "" if valeur is None else str(valeur))
-
-
-def cle_depuis_libelle(groupe: str, texte: str):
-    for k, v in LIBELLES.get(groupe, {}).items():
-        if v == texte:
-            return k
-    return texte
-
 
 def appliquer_style(racine: tk.Tk):
     style = ttk.Style(racine)

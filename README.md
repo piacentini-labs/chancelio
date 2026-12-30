@@ -1,59 +1,54 @@
-# ConcoursAutomatisés 1.0
+# Chancelio 2.0 (en développement)
 
-Application Windows (français) pour **trouver, trier et suivre des jeux-concours gratuits** accessibles aux
-résidents belges, organiser vos participations et suivre vos gains jusqu'à leur revente.
+Application pour **trouver, trier et suivre des jeux-concours gratuits** accessibles depuis la Belgique, préparer
+tes participations et suivre tes gains. Créée par Jessy Piacentini.
 
-Tout fonctionne en local : base SQLite, aucune API payante, aucun compte, aucun service cloud.
+Tes données restent sur ton ordinateur. Aucun abonnement, aucune statistique envoyée.
 
 ## Démarrage rapide
 
-1. Double-cliquez sur **`Lancer_ConcoursAutomatises.bat`**.
-2. Onglet **Tableau de bord** → **Lancer la découverte** (lit les sources publiques configurées).
-3. Ouvrez l'onglet **À faire manuellement** : chaque concours y est listé avec le motif et les étapes à suivre.
-4. Après avoir participé : bouton **« J'ai participé… »** (référence de confirmation si vous en avez une).
-5. Quand vous recevez un avis de gain : onglet **Mes participations** → **Déclarer le résultat…** (preuve obligatoire).
-6. Le lot apparaît dans **Lots et revente** ; enregistrez la vente quand elle est conclue.
+1. Installe une fois les bibliothèques gratuites : `py -m pip install -r requirements.txt`.
+2. Double-clique sur **`Lancer_Chancelio.bat`**.
+3. **Tableau de bord → Compléter mon profil** (il est chiffré).
+4. **Chercher des concours**, puis ouvre **Concours disponibles**.
+5. **Participer** : le formulaire s'ouvre et se préremplit. Tu vérifies et tu envoies toi-même.
 
-Aucune installation n'est nécessaire si Python 3.10+ (avec Tkinter, inclus par défaut) est présent.
-Voir [docs/INSTALLATION_ET_UTILISATION.md](docs/INSTALLATION_ET_UTILISATION.md).
+Voir [Installation et utilisation](docs/INSTALLATION_ET_UTILISATION.md).
 
-## Ce que fait l'application
+## Les rubriques
 
-| Onglet | Rôle |
+| Rubrique | Rôle |
 |---|---|
-| Tableau de bord | Compteurs, actions prioritaires du jour, dates limites à 7 jours |
-| Découverte des concours | Lancer la découverte, ajouter une URL, importer un fichier TXT/CSV, filtrer, trier, actualiser |
-| Automatisation autorisée | Uniquement les concours dont **vous** avez vérifié que le règlement autorise explicitement l'automatisation |
-| À faire manuellement | Tous les concours qui demandent une intervention humaine, avec motif, étapes, notes, priorité |
-| Mes participations | Historique, confirmations, limites, résultats |
-| Lots et revente | Valeur théorique **séparée** de l'argent réellement encaissé |
-| Paramètres | Pays, sources, fréquence, limites, notifications, sauvegarde/restauration, exports, profil chiffré |
-| Journal | Historique des opérations (sans secrets) |
+| Tableau de bord | Chiffres clés, actions à faire, dates limites, graphiques |
+| Recherche de concours | Lancer une recherche, ajouter une adresse, importer une liste, gérer les sources |
+| Concours disponibles | Cartes, filtres (lot, valeur, date, organisateur, pays), preuve de chaque information |
+| Mes participations | États, preuves, prochaine participation permise, résultats, e-mails des organisateurs |
+| Mes gains | Valeur, délai de réclamation, livraison, démarches, vente |
+| Automatisation | Concours à faire toi-même ; envoi automatique seulement si le règlement l'autorise |
+| Mes comptes | Connexion Google facultative, en lecture seule |
+| Notifications | Nouveaux concours, dates limites, confirmations, gains possibles |
+| Paramètres | Profil, apparence, IA facultative, arrière-plan, coffre, sauvegardes, journal |
+
+Thèmes clair et sombre, quatre tailles de texte, utilisation au clavier, animations désactivables.
 
 ## Règles de sécurité appliquées par le code
 
-- Une seule identité (la vôtre) ; aucun compte créé ; aucun captcha contourné ; robots.txt respecté.
-- Aucune participation automatique si le règlement n'est pas vérifié par vous **et** explicitement favorable.
-- Au moindre doute (captcha, champ inconnu, consentement non donné, réponse sans confirmation) → onglet manuel.
-- Une participation n'est « confirmée » qu'avec une preuve ; un gain n'est enregistré qu'avec une preuve.
-- La participation est enregistrée **avant** l'envoi : un plantage ne provoque jamais de double soumission.
-- Limites : par concours, par jour (global), par site (délai minimum + requêtes/heure), délai entre participations.
-- **Arrêt d'urgence** (bouton rouge) : stoppe immédiatement toute requête, persiste au redémarrage.
-- Profil personnel chiffré (AES-256-GCM), protégé par la session Windows, le trousseau Linux ou une phrase secrète ; journaux expurgés des e-mails, mots de passe et jetons.
-- Aucune dépense : les concours payants (achat, SMS/appel surtaxé) sont classés « non éligibles ».
+- Une seule identité : la tienne. Aucun compte créé, aucun contrôle anti-robot contourné, robots.txt respecté.
+- Aucun envoi automatique si tu n'as pas vérifié le règlement **et** s'il ne l'autorise pas explicitement.
+- Au moindre doute (contrôle anti-robot, champ inconnu, accord non donné), le concours revient dans « À faire toi-même ».
+- Une participation n'est « confirmée » et un gain n'est enregistré qu'avec une preuve.
+- La participation est enregistrée **avant** l'envoi : une panne ne provoque jamais de double envoi.
+- Limites par concours, par jour et par site.
+- **Arrêt d'urgence** : stoppe toutes les connexions et reste actif au redémarrage.
+- Profil et accès chiffrés (AES-256-GCM), protégés par la session Windows, le trousseau Linux ou une phrase secrète.
+- **Tout supprimer** efface définitivement tes données personnelles de l'ordinateur.
+- Les concours payants sont écartés.
 
 ## Tests
 
-Double-cliquez sur `Lancer_tests.bat` ou exécutez :
+Double-clique sur `Lancer_tests.bat`. Plus rapide : `py -3.13 -X utf8 outils/tester.py`.
 
-```bash
-py -3.13 -m unittest discover -s tests -v
-```
-
-Plus rapide (plusieurs groupes à la fois) : `py -3.13 -X utf8 outils/tester.py`.
-
-179 tests (IA facultative, compte Google, e-mails, coffre, formulaires, base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
-revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation automatisée contre un serveur local).
+200 tests, dans un dossier temporaire et contre un serveur local : tes données ne sont jamais touchées et aucun site réel n'est contacté.
 
 ## Documentation
 
@@ -61,38 +56,35 @@ revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation autom
 - [Ajouter une source de concours](docs/AJOUTER_UNE_SOURCE.md)
 - [Connecter un compte Google](docs/CONNEXION_GOOGLE.md)
 - [IA facultative](docs/IA_FACULTATIVE.md)
-- [Limites connues de la version 1.0](docs/LIMITES_CONNUES.md)
+- [Limites connues](docs/LIMITES_CONNUES.md)
 
 ## Structure
 
 ```
-ConcoursAutomatises/
-├── Lancer_ConcoursAutomatises.bat   lancement (double-clic)
-├── Lancer_tests.bat                 tests automatisés
-├── main.pyw                         point d'entrée
-├── requirements.txt                 pypdf (lecture des règlements PDF)
-├── config/sources_defaut.json       sources chargées au premier lancement
-├── concours/                        code de l'application
-│   ├── db.py                        schéma SQLite, migrations, sauvegarde/restauration
-│   ├── depot.py                     règles métier (concours, tâches, participations, lots…)
-│   ├── analyse.py                   lecture des règlements, catégorisation, étapes manuelles
-│   ├── fiabilite.py                 Belgique, gratuité, valeur, organisateur : décision et preuve
-│   ├── pdf.py                       lecture des règlements PDF
-│   ├── classement.py                score d'intérêt (≠ probabilité de gain)
-│   ├── extraction.py                HTML et RSS/Atom
-│   ├── reseau.py                    client HTTP prudent (robots.txt, limites, erreurs)
-│   ├── decouverte.py                découverte reprenable, import, actualisation
-│   ├── participation_auto.py        participation automatisée encadrée + profil chiffré
-│   ├── coffre.py                    coffre chiffré Windows, Linux et portable
-│   ├── formulaires.py               reconnaissance et préremplissage des champs
-│   ├── ia.py                        IA facultative : propositions contrôlées, jamais appliquées seules
-│   ├── comptes.py                   connexion Google en lecture seule
-│   ├── courriels.py                 confirmations et gains possibles reçus par e-mail
-│   ├── assistant.py                 participation assistée : contrôles et enregistrement
-│   ├── bureau/                      fenêtre de participation assistée (PySide6)
-│   ├── secrets_locaux.py            protection par la session Windows (DPAPI)
-│   ├── journal.py                   journaux sans secrets
-│   └── interface/                   interface Tkinter
-├── tests/                           tests unittest
-└── donnees/                         créé au 1er lancement : base, sauvegardes, journaux, exports
+Lancer_Chancelio.bat              lancement
+Lancer_ConcoursAutomatises.bat    interface de la version 1.0, conservée
+Lancer_tests.bat                  tests
+main.pyw                          point d'entrée
+requirements.txt                  bibliothèques
+config/sources_defaut.json        sources du premier lancement
+concours/
+  db.py, depot.py                 base SQLite, migrations, règles métier
+  reseau.py, extraction.py, pdf.py, decouverte.py   recherche et lecture des pages
+  analyse.py, fiabilite.py, classement.py           conditions, preuves, intérêt
+  formulaires.py, assistant.py, participation_auto.py   préremplissage et participation
+  comptes.py, courriels.py        Google en lecture seule, e-mails des organisateurs
+  ia.py                           IA facultative : propositions contrôlées
+  coffre.py, secrets_locaux.py    chiffrement
+  libelles.py, outils.py, journal.py, chemins.py    éléments communs
+  bureau/                         interface PySide6
+    theme.py                      couleurs, icônes, feuille de style
+    composants.py                 cartes, formulaires, tableaux, graphiques
+    dialogues.py, pages.py        fenêtres de saisie, neuf rubriques
+    application.py                fenêtre principale, tâches de fond
+    fenetre_formulaire.py         participation assistée
+  interface/                      interface de la version 1.0 (Tkinter)
+tests/                            tests
+donnees/                          créé au premier lancement, jamais publié
 ```
+
+Interface : Qt et PySide6, sous licence LGPL v3.

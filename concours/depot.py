@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import re
+import shutil
 import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -34,6 +35,10 @@ PARAMETRES_DEFAUT = {
     "derniere_decouverte": "",
     "frequence_courriels_heures": "6",
     "derniere_lecture_courriels": "",
+    "theme": "auto",
+    "taille_texte": "100",
+    "animations": "1",
+    "arriere_plan": "0",
     "ia_mode": "desactivee",
     "ia_modele": "",
     "ia_adresse": "",
@@ -575,6 +580,11 @@ class Depot:
         if f.get("score_min") not in (None, ""):
             where.append("c.score >= ?")
             params.append(float(f["score_min"]))
+        if f.get("pays"):
+            where.append("(k.pays_mentionnes LIKE ?" + (" OR c.eligible_belgique='oui')" if f["pays"] == "Belgique" else ")"))
+            params.append(f'%"{f["pays"]}"%')
+        if f.get("sans_participation"):
+            where.append("NOT EXISTS (SELECT 1 FROM participations p WHERE p.concours_id=c.id AND p.statut NOT IN ('annulee','echec'))")
         if f.get("nouveaux"):
             where.append("c.vu = 0")
         sql = f"""SELECT c.*, o.nom AS organisateur, s.nom AS source, s.fiabilite AS fiabilite_source,
@@ -714,7 +724,7 @@ class Depot:
         if methode not in ("manuelle", "automatique"):
             raise ErreurMetier("Méthode de participation invalide.")
         if statut in ("gagnee", "perdue"):
-            raise ErreurMetier("Utilisez « Déclarer le résultat » pour une participation gagnée ou perdue.")
+            raise ErreurMetier("Utilise « Déclarer le résultat » pour une participation gagnée ou perdue.")
         if statut == "confirmee" and not (confirmation_recue or reference or preuve):
             raise PreuveManquante("Une participation « confirmée » exige une confirmation, une référence ou une preuve.")
         drp = date_depuis_iso(date_resultats_prevue) if date_resultats_prevue else None
@@ -749,7 +759,7 @@ class Depot:
         if p is None:
             raise ErreurMetier("Participation introuvable.")
         if champs.get("statut") in ("gagnee", "perdue"):
-            raise ErreurMetier("Utilisez « Déclarer le résultat » pour une participation gagnée ou perdue.")
+            raise ErreurMetier("Utilise « Déclarer le résultat » pour une participation gagnée ou perdue.")
         if champs.get("statut") and champs["statut"] not in ("en_attente", "confirmee", "annulee", "a_verifier", "echec"):
             raise ErreurMetier("Statut invalide.")
         if champs.get("statut") == "confirmee":
@@ -822,7 +832,8 @@ class Depot:
         return lot_id
 
     # ============================================================== lots
-    COLONNES_LOTS = {"nom", "valeur_commerciale", "valeur_revente", "date_reception", "etat", "frais", "statut", "notes", "concours_id"}
+    COLONNES_LOTS = {"nom", "valeur_commerciale", "valeur_revente", "date_reception", "etat", "frais", "statut", "notes", "concours_id",
+                     "repondre_avant", "livraison", "demarches"}
 
     def _valider_lot(self, champs: dict):
         for k in ("valeur_commerciale", "valeur_revente", "frais"):
@@ -834,14 +845,12 @@ class Depot:
                 if v is not None and v < 0:
                     raise ErreurMetier("Les montants ne peuvent pas être négatifs.")
                 champs[k] = v
-        if "date_reception" in champs:
-            if champs["date_reception"]:
-                d = date_depuis_iso(champs["date_reception"])
-                if d is None:
-                    raise ErreurMetier("Date de réception invalide (AAAA-MM-JJ).")
-                champs["date_reception"] = d.isoformat()
-            else:
-                champs["date_reception"] = None
+        for k, nom in (("date_reception", "Date de réception"), ("repondre_avant", "Date limite de réponse")):
+            if k in champs:
+                d = date_depuis_iso(champs[k]) if champs[k] else None
+                if champs[k] and d is None:
+                    raise ErreurMetier(f"{nom} invalide (AAAA-MM-JJ).")
+                champs[k] = d.isoformat() if d else None
         if "statut" in champs and champs["statut"] not in ("a_recevoir", "recu", "a_vendre", "en_vente", "vendu", "conserve"):
             raise ErreurMetier("Statut de lot invalide.")
         if "nom" in champs and not str(champs["nom"]).strip():
@@ -878,9 +887,10 @@ class Depot:
 
     def lots(self) -> list[dict]:
         return [dict(r) for r in self.base.tous(
-            """SELECT l.*, c.titre AS concours, v.plateforme, v.url_annonce, v.prix_vente, v.frais_plateforme, v.autres_frais,
+            """SELECT l.*, c.titre AS concours, o.nom AS organisateur, r.date_resultat, v.plateforme, v.url_annonce, v.prix_vente, v.frais_plateforme, v.autres_frais,
                       v.montant_net, v.date_vente
-               FROM lots l LEFT JOIN concours c ON c.id=l.concours_id LEFT JOIN reventes v ON v.lot_id=l.id
+               FROM lots l LEFT JOIN concours c ON c.id=l.concours_id LEFT JOIN organisateurs o ON o.id=c.organisateur_id
+               LEFT JOIN resultats r ON r.id=l.resultat_id LEFT JOIN reventes v ON v.lot_id=l.id
                ORDER BY l.cree_le DESC""")]
 
     def revente(self, lid: int) -> dict | None:
@@ -902,7 +912,7 @@ class Depot:
         if url_annonce:
             url_annonce = valider_url(url_annonce)
         if vendu and prix is None:
-            raise ErreurMetier("Indiquez le prix de vente pour marquer le lot comme vendu.")
+            raise ErreurMetier("Indique le prix de vente pour marquer le lot comme vendu.")
         dv = None
         if vendu:
             dv = date_depuis_iso(date_vente) if date_vente else aujourd_hui()
@@ -995,13 +1005,100 @@ class Depot:
                                    WHERE p.statut IN ('en_attente','confirmee') AND p.date_resultats_prevue IS NOT NULL
                                    AND p.date_resultats_prevue <= ?""", (auj,)):
             actions.append({"type": "resultat", "priorite": 2, "concours_id": p["concours_id"],
-                            "texte": f"[Résultats] Vérifier si vous avez gagné : {p['titre'][:80]}", "date_limite": None})
+                            "texte": f"[Résultats] Vérifier si tu as gagné : {p['titre'][:80]}", "date_limite": None})
         n_auto = self.base.valeur("SELECT COUNT(*) FROM concours WHERE supprime_le IS NULL AND categorie='automatisable' AND statut='actif'", (), 0)
         if n_auto:
             actions.append({"type": "auto", "priorite": 2, "concours_id": None,
                             "texte": f"[Automatisation] {n_auto} concours autorisé(s) à traiter dans l'onglet dédié", "date_limite": None})
         actions.sort(key=lambda a: (a["priorite"], a["date_limite"] or "9999"))
         return actions[:limite + 10]
+
+    # ====================================================== notifications
+    def ajouter_notification(self, cle: str, sorte: str, titre: str, message: str = "", concours_id: int | None = None) -> bool:
+        """Une même information (même clé) n'est notifiée qu'une fois."""
+        return self.base.executer(
+            "INSERT OR IGNORE INTO notifications(cle, sorte, titre, message, concours_id, cree_le) VALUES (?,?,?,?,?,?)",
+            (cle, sorte, titre[:200], message[:500], concours_id, maintenant_iso())).rowcount > 0
+
+    def notifications(self, limite: int = 200) -> list[dict]:
+        return [dict(r) for r in self.base.tous("SELECT * FROM notifications ORDER BY cree_le DESC, id DESC LIMIT ?", (limite,))]
+
+    def notifications_non_lues(self) -> int:
+        return self.base.valeur("SELECT COUNT(*) FROM notifications WHERE lue=0", (), 0)
+
+    def marquer_notifications_lues(self, nid: int | None = None):
+        self.base.executer("UPDATE notifications SET lue=1" + (" WHERE id=?" if nid else ""), (nid,) if nid else ())
+
+    def actualiser_notifications(self) -> list[dict]:
+        """Crée les notifications utiles du moment et retourne les nouvelles."""
+        nouvelles = []
+
+        def ajouter(cle, sorte, titre, message, cid=None):
+            if self.ajouter_notification(cle, sorte, titre, message, cid):
+                nouvelles.append({"sorte": sorte, "titre": titre, "message": message, "concours_id": cid})
+
+        def jour(iso):
+            return "/".join(reversed(iso[:10].split("-")))
+        for e in self.echeances_proches(2):
+            if not e["nb_part"]:
+                ajouter(f"echeance:{e['id']}:{e['date_limite']}", "echeance", f"Dernier jour : {jour(e['date_limite'])}", e["titre"], e["id"])
+        for p in self.base.tous("""SELECT p.id, p.concours_id, c.titre, p.date_resultats_prevue AS d FROM participations p
+                                   JOIN concours c ON c.id=p.concours_id WHERE p.statut IN ('en_attente','confirmee')
+                                   AND p.date_resultats_prevue<=?""", (aujourd_hui().isoformat(),)):
+            ajouter(f"resultat:{p['id']}:{p['d']}", "resultat", "Résultats à vérifier", p["titre"], p["concours_id"])
+        for m in self.base.tous("SELECT id_message, sorte, sujet, concours_id, repondre_avant FROM courriels WHERE statut='a_traiter' "
+                                "OR (statut='applique' AND sorte='confirmation')"):
+            titre = {"gain": "Gain possible, à contrôler", "action": "Un organisateur attend une action",
+                     "confirmation": "Confirmation reçue"}.get(m["sorte"], "E-mail d'un organisateur")
+            delai = f" (répondre avant le {jour(m['repondre_avant'])})" if m["repondre_avant"] else ""
+            ajouter(f"courriel:{m['id_message']}", m["sorte"], titre, (m["sujet"] or "") + delai, m["concours_id"])
+        limite = (aujourd_hui() + timedelta(days=3)).isoformat()
+        for l in self.base.tous("SELECT id, nom, concours_id, repondre_avant AS d FROM lots WHERE statut='a_recevoir' AND repondre_avant<=?",
+                                (limite,)):
+            ajouter(f"reclamation:{l['id']}:{l['d']}", "echeance", f"Gain à réclamer avant le {jour(l['d'])}", l["nom"], l["concours_id"])
+        return nouvelles
+
+    def participations_par_mois(self, mois: int = 6) -> list[tuple[str, int]]:
+        """[(« 2026-12 », nombre)] pour les derniers mois, mois vides compris."""
+        a, m, cles = aujourd_hui().year, aujourd_hui().month, []
+        for _ in range(mois):
+            cles.append(f"{a:04d}-{m:02d}")
+            a, m = (a - 1, 12) if m == 1 else (a, m - 1)
+        n = {r[0]: r[1] for r in self.base.tous("SELECT substr(horodatage,1,7), COUNT(*) FROM participations "
+                                                "WHERE statut NOT IN ('annulee','echec') GROUP BY 1")}
+        return [(c, n.get(c, 0)) for c in reversed(cles)]
+
+    # ================================================ données personnelles
+    def supprimer_donnees_personnelles(self) -> None:
+        """Efface définitivement profil, accès, participations, gains, e-mails reconnus, journaux, exports et sauvegardes.
+        Les concours trouvés et les sources restent."""
+        self.arret.activer()
+        try:
+            with self.base.transaction() as c:
+                c.execute("PRAGMA secure_delete = ON")
+                for table in ("reventes", "lots", "resultats", "participations", "courriels", "notifications", "historique", "secrets",
+                              "coffre_cles", "propositions_ia"):
+                    c.execute(f"DELETE FROM {table}")
+                c.execute("UPDATE taches_manuelles SET notes=NULL")
+                c.execute("UPDATE concours SET notes=NULL, vu=0")
+                c.execute("UPDATE organisateurs SET notes=NULL")
+                c.execute("UPDATE conditions SET consentement_donne=0")
+            self.base.cle_coffre = None
+            self.base.cx().execute("VACUUM")
+            self.base.cx().execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            for dossier, motif in ((chemins.dossier_sauvegardes(), "*.db*"), (chemins.dossier_exports(), "export_*"),
+                                   (chemins.dossier_journaux(), "*.log*")):
+                for f in dossier.glob(motif):
+                    try:
+                        shutil.rmtree(f) if f.is_dir() else f.unlink()
+                    except OSError:  # journal ouvert par l'application : vidé
+                        try:
+                            f.write_text("", encoding="utf-8")
+                        except OSError:
+                            pass
+        finally:
+            if self.parametre("arret_urgence") != "1":
+                self.arret.desactiver()
 
     # ============================================================= export
     TABLES_EXPORT = ("concours", "conditions", "organisateurs", "sources", "participations", "taches_manuelles",
@@ -1027,7 +1124,7 @@ class Depot:
         fichier = Path(fichier) if fichier else chemins.dossier_exports() / f"export_{datetime.now():%Y%m%d_%H%M%S}.json"
         fichier.parent.mkdir(parents=True, exist_ok=True)
         data = {t: [dict(r) for r in self.base.tous(f"SELECT * FROM {t}")] for t in self.TABLES_EXPORT}
-        data["_meta"] = {"application": "ConcoursAutomatisés", "exporte_le": maintenant_iso(),
+        data["_meta"] = {"application": "Chancelio", "exporte_le": maintenant_iso(),
                          "note": "Les secrets chiffrés (profil) ne sont pas exportés."}
         fichier.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
         self.journaliser("info", "export", f"Export JSON réalisé : {fichier}")

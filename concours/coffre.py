@@ -134,7 +134,7 @@ class CoffreSecrets:
         lignes = {r["mode"]: r for r in self.base.tous("SELECT * FROM coffre_cles")}
         if not lignes:
             if not protection_systeme_disponible():
-                raise CoffreVerrouille("Choisissez d'abord une phrase secrète pour protéger vos données.")
+                raise CoffreVerrouille("Choisis d'abord une phrase secrète pour protéger tes données.")
             cle = os.urandom(32)
             self._ecrire("systeme", _envelopper_systeme(cle))
         elif "systeme" in lignes and not chemins.est_portable():
@@ -142,12 +142,12 @@ class CoffreSecrets:
                 cle = _ouvrir_systeme(bytes(lignes["systeme"]["enveloppe"]))
             except ErreurSecret as e:
                 if "phrase" in lignes:
-                    raise CoffreVerrouille("Autre ordinateur ou autre compte : saisissez votre phrase secrète.") from e
+                    raise CoffreVerrouille("Autre ordinateur ou autre compte : saisis ta phrase secrète.") from e
                 raise
         elif "phrase" in lignes:
-            raise CoffreVerrouille("Saisissez votre phrase secrète pour ouvrir vos données.")
+            raise CoffreVerrouille("Saisis ta phrase secrète pour ouvrir tes données.")
         else:
-            raise ErreurSecret("Ces données sont liées à un autre ordinateur. Ajoutez une phrase secrète sur l'ordinateur "
+            raise ErreurSecret("Ces données sont liées à un autre ordinateur. Ajoute une phrase secrète sur l'ordinateur "
                                "d'origine, puis refaites la copie.")
         self.base.cle_coffre = cle
         return cle

@@ -277,6 +277,21 @@ CREATE TABLE IF NOT EXISTS propositions_ia (
     UNIQUE (concours_id, champ, valeur, empreinte)
 );
 """),
+    (6, "Suivi des gains et notifications", """
+ALTER TABLE lots ADD COLUMN repondre_avant TEXT;
+ALTER TABLE lots ADD COLUMN livraison TEXT;
+ALTER TABLE lots ADD COLUMN demarches TEXT;
+CREATE TABLE IF NOT EXISTS notifications (
+    id           INTEGER PRIMARY KEY,
+    cle          TEXT NOT NULL UNIQUE,
+    sorte        TEXT NOT NULL,
+    titre        TEXT NOT NULL,
+    message      TEXT,
+    concours_id  INTEGER REFERENCES concours(id) ON DELETE CASCADE,
+    lue          INTEGER NOT NULL DEFAULT 0 CHECK (lue IN (0,1)),
+    cree_le      TEXT NOT NULL
+);
+"""),
 ]
 VERSION_SCHEMA = MIGRATIONS[-1][0]
 
@@ -402,7 +417,7 @@ class Base:
                 raise ErreurBase(f"Sauvegarde corrompue : {ok}")
             tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if not {"schema_version", "concours", "participations"} <= tables:
-                raise ErreurBase("Ce fichier n'est pas une sauvegarde de ConcoursAutomatisés.")
+                raise ErreurBase("Ce fichier n'est pas une sauvegarde de Chancelio.")
             v = src.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] or 0
             if v > VERSION_SCHEMA:
                 raise ErreurBase("Sauvegarde créée par une version plus récente de l'application.")

@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 chcp 65001 >nul
-title ConcoursAutomatises
+title Chancelio - ancienne interface
 cd /d "%~dp0"
 
 rem --- Recherche d'un Python 3.10+ complet (avec Tkinter et SQLite) ---
@@ -39,5 +39,5 @@ set "PYWEXE=%PYDIR%pythonw.exe"
 if not exist "%PYWEXE%" set "PYWEXE=%PYEXE%"
 
 rem --- Lancement sans fenetre console ---
-start "" "%PYWEXE%" "%~dp0main.pyw"
+start "" "%PYWEXE%" "%~dp0main.pyw" --ancienne
 exit /b 0

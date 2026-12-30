@@ -120,7 +120,7 @@ class MoteurParticipation:
         if c["categorie"] != "automatisable":
             pb.append(("reglement_non_verifie", "Le concours n'est pas classé « automatisation autorisée »."))
         if not cond.get("verifie_par_utilisateur"):
-            pb.append(("reglement_non_verifie", "Règlement non vérifié par vous."))
+            pb.append(("reglement_non_verifie", "Règlement non vérifié par toi."))
         if cond.get("automatisation") != "autorisee":
             pb.append(("automatisation_non_autorisee", "Le règlement n'autorise pas explicitement l'automatisation."))
         if cond.get("methode_autorisee") != "formulaire_http":
@@ -184,7 +184,7 @@ class MoteurParticipation:
                 if any(m in texte for m in MOTS_CONSENTEMENT):
                     if consentement:
                         plan.donnees.append((ch.nom, ch.valeur or "on"))
-                        plan.apercu.append((ch.nom, "cochée (consentement que vous avez donné)", False))
+                        plan.apercu.append((ch.nom, "cochée (consentement que tu as donné)", False))
                     else:
                         plan.problemes.append(("consentement", f"Case de consentement « {ch.libelle or ch.nom} » non autorisée."))
                     continue
@@ -305,7 +305,7 @@ class MoteurParticipation:
             return Resultat("refuse", str(e), pid)
         except (ErreurConnexion, ErreurServeur) as e:
             # On ne sait pas si l'organisateur a reçu la demande : à vérifier, jamais renvoyée automatiquement.
-            self.depot.modifier_participation(pid, notes=f"Résultat inconnu ({e}). Vérifiez avant toute nouvelle tentative.")
+            self.depot.modifier_participation(pid, notes=f"Résultat inconnu ({e}). Vérifie avant toute nouvelle tentative.")
             self.depot.ajouter_motif(cid, "participation_a_verifier")
             return Resultat("a_verifier", f"Envoi incertain : {e}", pid)
         except ErreurReseau as e:

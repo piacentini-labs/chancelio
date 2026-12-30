@@ -28,7 +28,7 @@ ton propre accès. Évite l'état « Test » : la connexion y expire après 7 jo
 
 ## 2. Connecter Chancelio
 
-1. **Paramètres → Mon compte Google… → 1. Choisir le fichier d'accès Google…**
+1. **Mes comptes → 1. Choisir le fichier d'accès…**
 2. Clique sur **2. Connecter mon compte**. Ton navigateur s'ouvre.
 3. Choisis ton compte et accepte la **lecture des e-mails**. Si une case est proposée, coche-la.
 4. Reviens dans Chancelio. Tu peux supprimer le fichier JSON téléchargé : l'accès est dans le coffre chiffré.
@@ -46,7 +46,7 @@ Les messages reconnus sont dans **Mes participations → E-mails des organisateu
 
 **Méfie-toi des faux gains** : un vrai lot ne se paie pas. Ne donne jamais un code, un mot de passe ou un numéro de carte.
 
-La lecture a lieu toutes les 6 heures quand l'application est ouverte. Le délai se règle dans **Paramètres** (0 = jamais).
+La lecture a lieu toutes les 6 heures quand l'application est ouverte. Le délai se règle dans **Paramètres → Arrière-plan** (0 = jamais).
 
 ## 4. Données conservées
 

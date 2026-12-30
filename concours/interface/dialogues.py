@@ -12,46 +12,14 @@ from .. import courriels, ia
 from ..coffre import LONGUEUR_MINI, CoffreSecrets, protection_systeme_disponible
 from ..comptes import CompteGoogle
 from ..depot import Depot, ErreurMetier, calcul_montant_net
-from ..outils import date_depuis_iso, format_date_fr, parse_date_fr, parse_montant
+from ..outils import format_date_fr, parse_montant
+from ..libelles import date_saisie, entier_saisie, montant_affiche
 from ..participation_auto import CHAMPS_PROFIL, Profil
 from ..secrets_locaux import ErreurSecret
 from .composants import (COULEURS, POLICE_GRAS, Dialogue, Formulaire, Tableau, cle_depuis_libelle, euros, libelle,
                          ouvrir_url)
 
 OUI_NON = ["Oui", "Non", "Inconnu"]
-
-
-def date_saisie(texte: str, obligatoire=False) -> str | None:
-    texte = (texte or "").strip()
-    if not texte:
-        if obligatoire:
-            raise ErreurMetier("Date obligatoire.")
-        return None
-    d = date_depuis_iso(texte) if len(texte) == 10 and texte[4] == "-" else parse_date_fr(texte)
-    if d is None:
-        raise ErreurMetier(f"Date non reconnue : « {texte} » (format JJ/MM/AAAA).")
-    return d.isoformat()
-
-
-def montant_affiche(v) -> str:
-    """2200.0 -> « 2200 » ; 12.5 -> « 12,50 » (format de saisie accepté en retour)."""
-    if v is None or v == "":
-        return ""
-    f = float(v)
-    return str(int(f)) if f.is_integer() else f"{f:.2f}".replace(".", ",")
-
-
-def entier_saisie(texte, nom, minimum=None):
-    texte = (str(texte) if texte is not None else "").strip()
-    if not texte:
-        return None
-    try:
-        v = int(texte)
-    except ValueError:
-        raise ErreurMetier(f"« {nom} » doit être un nombre entier.")
-    if minimum is not None and v < minimum:
-        raise ErreurMetier(f"« {nom} » doit être au moins {minimum}.")
-    return v
 
 
 class FicheConcours(Dialogue):

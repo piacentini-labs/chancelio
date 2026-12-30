@@ -17,7 +17,7 @@ Le texte reste sur ton ordinateur.
 1. Installe Ollama depuis <https://ollama.com/download>. Prévois environ 4 Go, plus la place du modèle.
 2. Ouvre un terminal et télécharge un modèle, par exemple `ollama pull qwen3.5:4b` (3 à 4 Go) ou, pour un ordinateur
    plus modeste, `ollama pull qwen3.5:2b` (environ 3 Go).
-3. Dans Chancelio : **Paramètres → IA facultative… → Sur cet ordinateur**, puis **Détecter** et **Enregistrer**.
+3. Dans Chancelio : **Paramètres → Général → Régler l'IA… → Sur cet ordinateur**, puis **Détecter les modèles installés** et **Enregistrer**.
 
 Sans carte graphique dédiée, la lecture d'un règlement peut prendre plusieurs minutes. Les modèles « cloud » d'Ollama sont
 refusés, car ils envoient le texte sur Internet.
