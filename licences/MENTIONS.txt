@@ -1,4 +1,8 @@
-Chancelio, créé par Jessy Piacentini. Bibliothèques jointes :
+Chancelio, créé par Jessy Piacentini. Copyright (C) 2026 Jessy Piacentini.
+Logiciel libre sous licence GNU GPL version 3 seulement (GPL-3.0-only), sans aucune garantie : GPL-3.0.txt.
+Code source : https://github.com/piacentini-labs/chancelio
+
+Bibliothèques jointes :
 
 - Qt 6 et PySide6 (interface et navigateur intégré), sous licence GNU LGPL version 3 : LGPL-3.0.txt et GPL-3.0.txt.
   Sources : https://download.qt.io/official_releases/qt/ et https://code.qt.io/cgit/pyside/pyside-setup.git

@@ -901,7 +901,7 @@ class OngletParametres(OngletBase):
                                                         "(Une copie de sécurité de l'état actuel est faite avant.)"):
             return
         try:
-            securite = self.depot.base.restaurer(f)
+            securite = self.depot.restaurer(f)
         except Exception as e:
             messagebox.showerror("Restauration impossible", str(e), parent=self)
             return

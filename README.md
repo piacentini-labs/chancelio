@@ -1,19 +1,46 @@
-# Chancelio 2.0
+# Chancelio
 
-Application pour **trouver, trier et suivre des jeux-concours gratuits** accessibles depuis la Belgique, préparer
-tes participations et suivre tes gains. Créée par Jessy Piacentini.
+<img src="concours/bureau/images/chancelio.png" alt="Logo de Chancelio" width="96">
 
-Tes données restent sur ton ordinateur. Aucun abonnement, aucune statistique envoyée.
+**Trouve, trie et suis des jeux-concours gratuits accessibles depuis la Belgique.**
+
+Chancelio est une application gratuite et open source pour Windows et Linux. Elle cherche des concours, lit leurs conditions, préremplit tes
+participations et suit tes gains. Tu vérifies et tu envoies toi-même.
+
+Créée et développée par **Jessy Piacentini** · Éditée par **Piacentini Labs** · Version **2.0.0** · **GPL-3.0-only**
+
+**[Page de Chancelio](https://jessy-piacentini.com/chancelio)** · [Site de Jessy Piacentini](https://jessy-piacentini.com/) ·
+[Tous les logiciels](https://jessy-piacentini.com/logiciels-gratuits)
+
+![Tableau de bord de Chancelio, avec des concours d'exemple](images/tableau-de-bord.png)
+
+## Télécharger
+
+Quatre versions, sur la [page de la dernière version](https://github.com/piacentini-labs/chancelio/releases/latest) :
+
+| Système | À installer | Portable |
+|---|---|---|
+| Windows 10 et 11, 64 bits | `Chancelio-2.0.0-Windows-installateur.exe` | `Chancelio-2.0.0-Windows-portable.zip` |
+| Linux 64 bits, Ubuntu 24.04 ou aussi récent | `Chancelio-2.0.0-Linux-x86_64.AppImage` | `Chancelio-2.0.0-Linux-x86_64-portable.tar.gz` |
+
+L'installateur Windows n'est pas signé. Si le Contrôle intelligent des applications de Windows 11 le bloque, garde cette protection et prends la
+version portable. Compare l'empreinte du fichier avec `SHA256SUMS.txt`.
 
 ## Démarrage rapide
 
-1. Choisis ta version : installable ou portable, pour Windows ou Linux.
-2. Ouvre Chancelio. Depuis le code source : `py -m pip install -r requirements.txt`, puis `Lancer_Chancelio.bat`.
-3. **Tableau de bord → Compléter mon profil** (il est chiffré).
-4. **Chercher des concours**, puis ouvre **Concours disponibles**.
-5. **Participer** : le formulaire s'ouvre et se préremplit. Tu vérifies et tu envoies toi-même.
+1. Ouvre Chancelio.
+2. **Tableau de bord → Compléter mon profil** (il est chiffré).
+3. **Chercher des concours**, puis ouvre **Concours disponibles**.
+4. **Participer** : le formulaire s'ouvre et se préremplit. Tu vérifies et tu envoies.
 
-Voir [Installation et utilisation](docs/INSTALLATION_ET_UTILISATION.md).
+## L'histoire du projet
+
+Je voulais créer ce logiciel depuis longtemps, et je l'ai fait. J'ai d'abord construit une première version, ConcoursAutomatisés 1.0.0. Je l'ai
+ensuite fait évoluer pas à pas : lecture des règlements, coffre chiffré, nouvelle interface, versions Windows et Linux. C'est devenu Chancelio.
+
+L'historique de ce dépôt commence par cette première version. Son interface est toujours dans le code.
+
+— Jessy Piacentini
 
 ## Les rubriques
 
@@ -27,67 +54,60 @@ Voir [Installation et utilisation](docs/INSTALLATION_ET_UTILISATION.md).
 | Automatisation | Concours à faire toi-même ; envoi automatique seulement si le règlement l'autorise |
 | Mes comptes | Connexion Google facultative, en lecture seule |
 | Notifications | Nouveaux concours, dates limites, confirmations, gains possibles |
-| Paramètres | Profil, apparence, IA facultative, arrière-plan, coffre, sauvegardes, journal |
+| Paramètres | Profil, apparence, arrière-plan, coffre, sauvegardes, journal |
 
 Thèmes clair et sombre, quatre tailles de texte, utilisation au clavier, animations désactivables.
 
-## Règles de sécurité appliquées par le code
+![Concours disponibles, en thème sombre, avec des concours d'exemple](images/concours-disponibles.png)
 
-- Une seule identité : la tienne. Aucun compte créé, aucun contrôle anti-robot contourné, robots.txt respecté.
+## Tes données et les règles
+
+- Tes données restent sur ton ordinateur. Aucun compte à créer, aucune statistique envoyée. Les connexions facultatives sont désactivées au départ.
+- Profil et accès chiffrés (AES-256-GCM), protégés par la session Windows ou une phrase secrète. **Tout supprimer** les efface.
+- Une seule identité : la tienne. Aucun contrôle anti-robot contourné, `robots.txt` respecté, concours payants écartés.
 - Aucun envoi automatique si tu n'as pas vérifié le règlement **et** s'il ne l'autorise pas explicitement.
-- Au moindre doute (contrôle anti-robot, champ inconnu, accord non donné), le concours revient dans « À faire toi-même ».
 - Une participation n'est « confirmée » et un gain n'est enregistré qu'avec une preuve.
-- La participation est enregistrée **avant** l'envoi : une panne ne provoque jamais de double envoi.
-- Limites par concours, par jour et par site.
 - **Arrêt d'urgence** : stoppe toutes les connexions et reste actif au redémarrage.
-- Profil et accès chiffrés (AES-256-GCM), protégés par la session Windows, le trousseau Linux ou une phrase secrète.
-- **Tout supprimer** efface définitivement tes données personnelles de l'ordinateur.
-- Les concours payants sont écartés.
 
-## Tests
+## Limites
 
-Double-clique sur `Lancer_tests.bat`. Plus rapide : `py -3.13 -X utf8 outils/tester.py`.
+- Interface en français. La recherche lit une liste de sources : elle ne trouve pas tous les concours.
+- La lecture des conditions peut se tromper : vérifie toujours le règlement de l'organisateur.
+- Beaucoup de concours sont sur Facebook ou Instagram, que Chancelio ne lit pas.
+- La connexion Google est testée avec un serveur d'essai, pas encore avec un vrai compte.
 
-205 tests, dans un dossier temporaire et contre un serveur local : tes données ne sont jamais touchées et aucun site réel n'est contacté.
+Liste complète : [limites connues](docs/LIMITES_CONNUES.md). Chancelio n'est lié à aucun organisateur et ne garantit aucun gain.
 
 ## Documentation
 
 - [Installation et utilisation](docs/INSTALLATION_ET_UTILISATION.md)
 - [Ajouter une source de concours](docs/AJOUTER_UNE_SOURCE.md)
 - [Connecter un compte Google](docs/CONNEXION_GOOGLE.md)
-- [IA facultative](docs/IA_FACULTATIVE.md)
 - [Compiler Chancelio](docs/COMPILER.md)
-- [Limites connues](docs/LIMITES_CONNUES.md)
+
+Depuis le code source : `py -m pip install -r requirements.txt`, puis `Lancer_Chancelio.bat`.
+Tests : `py -3.13 -X utf8 outils/tester.py`. 206 tests, contre un serveur local : aucun site réel n'est contacté.
 
 ## Structure
 
-```
-Lancer_Chancelio.bat              lancement
-Lancer_ConcoursAutomatises.bat    interface de la version 1.0, conservée
-Lancer_tests.bat                  tests
-main.pyw                          point d'entrée
-requirements.txt                  bibliothèques (requirements-compilation.txt : outils de compilation)
-config/sources_defaut.json        sources du premier lancement
-concours/
-  db.py, depot.py                 base SQLite, migrations, règles métier
-  reseau.py, extraction.py, pdf.py, decouverte.py   recherche et lecture des pages
-  analyse.py, fiabilite.py, classement.py           conditions, preuves, intérêt
-  formulaires.py, assistant.py, participation_auto.py   préremplissage et participation
-  comptes.py, courriels.py        Google en lecture seule, e-mails des organisateurs
-  ia.py                           IA facultative : propositions contrôlées
-  coffre.py, secrets_locaux.py    chiffrement
-  libelles.py, outils.py, journal.py, chemins.py    éléments communs
-  bureau/                         interface PySide6
-    theme.py                      couleurs, icônes, feuille de style
-    composants.py                 cartes, formulaires, tableaux, graphiques
-    dialogues.py, pages.py        fenêtres de saisie, neuf rubriques
-    application.py                fenêtre principale, tâches de fond
-    fenetre_formulaire.py         participation assistée
-  interface/                      interface de la version 1.0 (Tkinter)
-outils/                           tests rapides, compilation
-licences/                         licences des bibliothèques jointes
-tests/                            tests
-donnees/                          créé au premier lancement, jamais publié
-```
+| Emplacement | Contenu |
+|---|---|
+| `main.pyw` | Point d'entrée (`--ancienne` : interface de la version 1.0) |
+| `concours/` | Base de données, recherche, lecture des règlements, participations, coffre |
+| `concours/bureau/` | Interface actuelle, avec Qt et PySide6 |
+| `concours/interface/` | Interface de la version 1.0 |
+| `config/` | Sources du premier lancement |
+| `outils/`, `tests/` | Compilation et tests |
 
-Interface : Qt et PySide6, sous licence LGPL v3.
+## Licence
+
+Copyright © 2026 Jessy Piacentini. Logiciel libre sous licence [GPL-3.0-only](LICENSE), sans aucune garantie. Les bibliothèques jointes gardent
+leur propre licence : [licences/MENTIONS.txt](licences/MENTIONS.txt).
+
+## Liens
+
+- [Chancelio sur le site de Jessy Piacentini](https://jessy-piacentini.com/chancelio)
+- [Logiciels gratuits de Piacentini Labs](https://jessy-piacentini.com/logiciels-gratuits)
+- [Projets informatiques](https://jessy-piacentini.com/projets-informatiques)
+- [Biographie de Jessy Piacentini](https://jessy-piacentini.com/biographie-de-jessy-piacentini)
+- [Piacentini Labs sur GitHub](https://github.com/piacentini-labs)

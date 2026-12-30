@@ -354,6 +354,27 @@ class TestBureau(TestAvecBase):
         self.assertEqual(self.messages[-1][0], "Restauration terminée")
         self.assertIsNone(self.depot.concours(self.a)["supprime_le"])
 
+    def test_reprise_d_une_base_sans_les_nouveaux_reglages(self):
+        """Une ancienne base ignore le thème et la taille du texte : la fenêtre restait vide après la reprise."""
+        with tempfile.TemporaryDirectory() as t:
+            c = sqlite3.connect(os.path.join(t, "concours.db"))
+            self.depot.base.cx().backup(c)
+            c.execute("DELETE FROM parametres")
+            c.execute("DELETE FROM sources")
+            c.commit()
+            c.close()
+            for action in ("reprendre", "restaurer"):
+                with mock.patch.object(application.QFileDialog, "getExistingDirectory", return_value=t), \
+                        mock.patch.object(pages.QFileDialog, "getOpenFileName", return_value=(os.path.join(t, "concours.db"), "")):
+                    self.f.reprendre() if action == "reprendre" else self.f.pages["parametres"].restaurer()
+                ancien = self.f.pages["tableau"]
+                self.attendre(lambda: self.f.pages["tableau"] is not ancien and self.f.centralWidget().isVisible())
+                self.assertEqual(self.f.pile.currentWidget(), self.f.pages[self.f.page_courante])
+                self.assertEqual(self.depot.base.valeur("SELECT COUNT(*) FROM parametres WHERE cle='theme'"), 1)
+                self.assertGreater(len(self.depot.sources()), 2)
+                self.f.aller("concours")
+                self.assertTrue(self.f.pages["concours"].isVisible())
+
     def test_guides_integres(self):
         for f in ("INSTALLATION_ET_UTILISATION.md", "CONNEXION_GOOGLE.md", "IA_FACULTATIVE.md", "MENTIONS.txt"):
             self.assertGreater(len(dialogues.DialogueGuide(self.f, f).vue.toPlainText()), 300)

@@ -11,4 +11,7 @@ Pour mettre à jour : remplace tout, sauf le dossier « donnees ».
 Ne supprime pas « portable.txt » : il indique que les données restent ici.
 
 Windows : Chancelio.exe est le programme officiel de Python, signé par son éditeur. Il garde donc l'icône de Python.
+Site : https://jessy-piacentini.com/chancelio
+Code source, licence GPL-3.0-only : https://github.com/piacentini-labs/chancelio
+
 Guide complet : Paramètres, À propos, Lire le guide.

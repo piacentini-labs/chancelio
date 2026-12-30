@@ -926,9 +926,11 @@ class PageParametres(Page):
         c.v.addWidget(i)
         c.v.addWidget(texte(f"{NOM_APPLICATION} {VERSION}", "section"))
         c.v.addWidget(texte(f"Créé par {AUTEUR}. Tes données restent sur cet ordinateur. Aucune statistique n'est envoyée.", "doux"))
-        c.v.addWidget(texte("Interface : Qt et PySide6, sous licence LGPL v3.", "petit"))
+        c.v.addWidget(texte("Logiciel libre sous licence GPL-3.0-only, sans garantie. Interface : Qt et PySide6, sous licence LGPL v3.", "petit"))
         c.v.addLayout(rangee(bouton("Lire le guide", lambda: DialogueGuide(app, "INSTALLATION_ET_UTILISATION.md").afficher(), "principal"),
-                             bouton("Licences", lambda: DialogueGuide(app, "MENTIONS.txt").afficher())))
+                             bouton("Licences", lambda: DialogueGuide(app, "MENTIONS.txt").afficher()),
+                             bouton("Site de Chancelio", lambda: ouvrir_url("https://jessy-piacentini.com/chancelio", app)),
+                             bouton("Code source", lambda: ouvrir_url("https://github.com/piacentini-labs/chancelio", app))))
         v.addWidget(c)
         v.addStretch(1)
 
@@ -1007,7 +1009,7 @@ class PageParametres(Page):
         if f and Messages.question(self, "Restaurer", "Remplacer les données actuelles par cette sauvegarde ?\n\nUne copie de l'état actuel est "
                                    "faite avant."):
             try:
-                securite = self.depot.base.restaurer(f)
+                securite = self.depot.restaurer(f)
             except Exception as e:
                 Messages.alerte(self, "Restauration impossible", str(e))
                 return

@@ -148,6 +148,18 @@ class Depot:
         self.arret = ArretUrgence()
         self.initialiser()
 
+    def restaurer(self, fichier):
+        """Restaure une sauvegarde, puis ajoute les réglages et sources qu'elle ne connaissait pas."""
+        securite = self.base.restaurer(fichier)
+        self.initialiser()
+        return securite
+
+    def reprendre(self, dossier):
+        """Reprend les données d'une ancienne version, puis ajoute les réglages et sources plus récents."""
+        securite = self.base.reprendre(dossier)
+        self.initialiser()
+        return securite
+
     # ============================================================ paramètres
     def initialiser(self):
         with self.base.transaction() as c:
@@ -208,7 +220,7 @@ class Depot:
                       (cle, str(valeur), maintenant_iso()))
 
     def parametres(self) -> dict:
-        return {r["cle"]: r["valeur"] for r in self.base.tous("SELECT cle, valeur FROM parametres")}
+        return {**PARAMETRES_DEFAUT, **{r["cle"]: r["valeur"] for r in self.base.tous("SELECT cle, valeur FROM parametres")}}
 
     def activer_arret_urgence(self, actif: bool = True):
         if actif:

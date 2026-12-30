@@ -387,7 +387,7 @@ class Application(QMainWindow):
                                                 "dossier n'est pas modifié."):
             return
         try:
-            self.depot.base.reprendre(dossier)
+            self.depot.reprendre(dossier)
         except Exception as e:
             log.exception("Reprise impossible")
             Messages.alerte(self, "Reprise impossible", str(e))
