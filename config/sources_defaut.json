@@ -1,0 +1,29 @@
+[
+  {
+    "nom": "Face à la crise — Concours Belgique",
+    "type": "rss",
+    "url": "https://www.facealacrise.be/category/concours-belgique/feed/",
+    "actif": true,
+    "fiabilite": 65,
+    "analyser_pages": true,
+    "description": "Agrégateur belge de concours (flux RSS public, robots.txt sans restriction vérifié le 11/10/2026). Les pages renvoient souvent vers le formulaire de l'organisateur ou d'un partenaire publicitaire."
+  },
+  {
+    "nom": "Concours.fr",
+    "type": "rss",
+    "url": "https://www.concours.fr/rss",
+    "actif": true,
+    "fiabilite": 55,
+    "analyser_pages": true,
+    "description": "Agrégateur français (flux RSS public, robots.txt sans restriction vérifié le 11/10/2026). Beaucoup de concours sont réservés à la France : l'éligibilité belge est vérifiée concours par concours."
+  },
+  {
+    "nom": "Google Actualités — « concours à gagner » Belgique",
+    "type": "rss",
+    "url": "https://news.google.com/rss/search?q=%22concours%22+%22%C3%A0+gagner%22&hl=fr&gl=BE&ceid=BE:fr",
+    "actif": false,
+    "fiabilite": 25,
+    "analyser_pages": false,
+    "description": "Articles de presse belge mentionnant des concours. Désactivée par défaut : beaucoup de résultats ne sont pas des concours et les liens passent par une redirection Google. Les éléments sont créés à partir du flux, sans ouvrir les pages."
+  }
+]

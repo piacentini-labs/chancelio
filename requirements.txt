@@ -1,0 +1,6 @@
+# ConcoursAutomatisés n'utilise QUE la bibliothèque standard de Python 3.10+ :
+#   tkinter (interface), sqlite3 (base), urllib (réseau), html.parser / xml.etree (analyse),
+#   ctypes + crypt32.dll de Windows (chiffrement DPAPI), unittest (tests).
+#
+# Aucun paquet à installer : rien à ajouter ici. Ce choix évite aussi les blocages de
+# Windows Smart App Control sur les DLL non signées de certains paquets.
