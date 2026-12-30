@@ -1,0 +1,14 @@
+CHANCELIO - VERSION PORTABLE
+Créé par Jessy Piacentini
+
+Windows : double-clique sur Chancelio.exe
+Linux   : ouvre un terminal dans ce dossier, puis ./chancelio
+
+Garde tous les fichiers ensemble. Tes données sont dans le dossier « donnees », à côté du programme : tu peux tout copier sur une clé USB.
+Au premier enregistrement de ton profil, choisis une phrase secrète. Elle est demandée à chaque ouverture et ne peut pas être retrouvée.
+
+Pour mettre à jour : remplace tout, sauf le dossier « donnees ».
+Ne supprime pas « portable.txt » : il indique que les données restent ici.
+
+Windows : Chancelio.exe est le programme officiel de Python, signé par son éditeur. Il garde donc l'icône de Python.
+Guide complet : Paramètres, À propos, Lire le guide.

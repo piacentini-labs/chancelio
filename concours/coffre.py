@@ -77,7 +77,7 @@ def _envelopper_systeme(cle: bytes) -> bytes:
         return dpapi_chiffrer(cle)
     t = _trousseau()
     if t is None:
-        raise ErreurSecret("Aucun trousseau système disponible : choisissez une phrase secrète.")
+        raise ErreurSecret("Aucun trousseau système disponible : choisis une phrase secrète.")
     nom = os.urandom(8).hex()
     try:
         t.set_password(_SERVICE, nom, base64.b64encode(cle).decode("ascii"))

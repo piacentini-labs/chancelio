@@ -1,4 +1,4 @@
-# Chancelio 2.0 (en développement)
+# Chancelio 2.0
 
 Application pour **trouver, trier et suivre des jeux-concours gratuits** accessibles depuis la Belgique, préparer
 tes participations et suivre tes gains. Créée par Jessy Piacentini.
@@ -7,8 +7,8 @@ Tes données restent sur ton ordinateur. Aucun abonnement, aucune statistique en
 
 ## Démarrage rapide
 
-1. Installe une fois les bibliothèques gratuites : `py -m pip install -r requirements.txt`.
-2. Double-clique sur **`Lancer_Chancelio.bat`**.
+1. Choisis ta version : installable ou portable, pour Windows ou Linux.
+2. Ouvre Chancelio. Depuis le code source : `py -m pip install -r requirements.txt`, puis `Lancer_Chancelio.bat`.
 3. **Tableau de bord → Compléter mon profil** (il est chiffré).
 4. **Chercher des concours**, puis ouvre **Concours disponibles**.
 5. **Participer** : le formulaire s'ouvre et se préremplit. Tu vérifies et tu envoies toi-même.
@@ -48,7 +48,7 @@ Thèmes clair et sombre, quatre tailles de texte, utilisation au clavier, animat
 
 Double-clique sur `Lancer_tests.bat`. Plus rapide : `py -3.13 -X utf8 outils/tester.py`.
 
-200 tests, dans un dossier temporaire et contre un serveur local : tes données ne sont jamais touchées et aucun site réel n'est contacté.
+205 tests, dans un dossier temporaire et contre un serveur local : tes données ne sont jamais touchées et aucun site réel n'est contacté.
 
 ## Documentation
 
@@ -56,6 +56,7 @@ Double-clique sur `Lancer_tests.bat`. Plus rapide : `py -3.13 -X utf8 outils/tes
 - [Ajouter une source de concours](docs/AJOUTER_UNE_SOURCE.md)
 - [Connecter un compte Google](docs/CONNEXION_GOOGLE.md)
 - [IA facultative](docs/IA_FACULTATIVE.md)
+- [Compiler Chancelio](docs/COMPILER.md)
 - [Limites connues](docs/LIMITES_CONNUES.md)
 
 ## Structure
@@ -65,7 +66,7 @@ Lancer_Chancelio.bat              lancement
 Lancer_ConcoursAutomatises.bat    interface de la version 1.0, conservée
 Lancer_tests.bat                  tests
 main.pyw                          point d'entrée
-requirements.txt                  bibliothèques
+requirements.txt                  bibliothèques (requirements-compilation.txt : outils de compilation)
 config/sources_defaut.json        sources du premier lancement
 concours/
   db.py, depot.py                 base SQLite, migrations, règles métier
@@ -83,6 +84,8 @@ concours/
     application.py                fenêtre principale, tâches de fond
     fenetre_formulaire.py         participation assistée
   interface/                      interface de la version 1.0 (Tkinter)
+outils/                           tests rapides, compilation
+licences/                         licences des bibliothèques jointes
 tests/                            tests
 donnees/                          créé au premier lancement, jamais publié
 ```

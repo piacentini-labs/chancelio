@@ -4,9 +4,9 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
-from PySide6.QtWidgets import QInputDialog, QLineEdit, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QInputDialog, QLineEdit, QTabWidget, QTextBrowser, QVBoxLayout, QWidget
 
-from .. import courriels, ia
+from .. import chemins, courriels, ia
 from ..analyse import LIBELLES_MOTIFS, TYPES_LOTS
 from ..classement import detail_vers_texte, niveau_confiance, probabilite_texte
 from ..coffre import LONGUEUR_MINI, CoffreSecrets, protection_systeme_disponible
@@ -419,6 +419,30 @@ class DialogueSource(Dialogue):
         return self.depot.ajouter_source(v["nom"], "page" if v["type"] == "Page de liste" else "rss", v["url"], **communs)
 
 
+class DialogueGuide(Dialogue):
+    """Guide fourni avec Chancelio, lisible sans autre logiciel."""
+
+    def __init__(self, parent, fichier: str):
+        super().__init__(parent, "Guide", 820, 700, None)
+        self.vue = QTextBrowser()
+        self.vue.setOpenLinks(False)
+        self.vue.anchorClicked.connect(self._lien)
+        self.vue.setAccessibleName("Guide")
+        self.ajouter(self.vue)
+        self._charger(fichier)
+
+    def _charger(self, fichier: str):
+        chemin = chemins.RACINE_PROJET / ("licences" if fichier.endswith(".txt") else "docs") / fichier
+        contenu = chemin.read_text(encoding="utf-8")
+        self.vue.setPlainText(contenu) if fichier.endswith(".txt") else self.vue.setMarkdown(contenu)
+
+    def _lien(self, url):
+        if url.scheme() in ("http", "https"):
+            ouvrir_url(url.toString(), self)
+        elif (chemins.RACINE_PROJET / "docs" / url.fileName()).is_file():
+            self._charger(url.fileName())
+
+
 # ------------------------------------------------------------------- e-mails
 class DialogueCourriels(Dialogue):
     def __init__(self, parent, app):
@@ -486,7 +510,7 @@ class DialogueCourriels(Dialogue):
 # ------------------------------------------------------------------------ IA
 class DialogueIA(Dialogue):
     AIDES = {"desactivee": "Aucun texte n'est transmis.",
-             "locale": "Gratuit et sans envoi sur Internet. Ollama doit être installé : voir docs/IA_FACULTATIVE.md.",
+             "locale": "Gratuit et sans envoi sur Internet. Ollama doit être installé : voir le guide.",
              "en_ligne": "Le texte public du concours est envoyé à ce service. Certains services sont payants : vérifie ses tarifs avant."}
 
     def __init__(self, parent, depot: Depot):
@@ -504,7 +528,8 @@ class DialogueIA(Dialogue):
         self.aide = texte("", "doux")
         self.ajouter(texte("Chancelio fonctionne entièrement sans IA. Si tu l'actives, elle lit le texte public d'un concours et propose les "
                            "informations manquantes, avec la phrase qui les prouve. Tu décides toujours. Ton profil, tes participations et "
-                           "tes e-mails ne lui sont jamais transmis.", "doux"), self.form, self.aide, rangee(self.b_detecter, self.b_oublier))
+                           "tes e-mails ne lui sont jamais transmis.", "doux"), self.form, self.aide, rangee(self.b_detecter, self.b_oublier, bouton("Lire le guide", lambda: DialogueGuide(
+                         self, "IA_FACULTATIVE.md").afficher())))
         self.form.champs["mode"].currentTextChanged.connect(self._etat)
         self._etat()
 

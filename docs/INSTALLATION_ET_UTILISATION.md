@@ -2,24 +2,29 @@
 
 ## 1. Installer et lancer
 
-Il faut Python 3.10 ou plus récent (https://www.python.org/downloads/), puis, une seule fois, dans ce dossier :
+| Version | Comment faire | Tes données |
+|---|---|---|
+| Windows installable | Ouvre `Chancelio-…-installateur.exe`. Aucun droit d'administrateur n'est nécessaire | `%LOCALAPPDATA%\Chancelio` |
+| Windows portable | Décompresse tout le `.zip`, puis ouvre `Chancelio.exe` | `donnees`, à côté du programme |
+| Linux AppImage | Rends le fichier exécutable, puis ouvre-le | `~/.local/share/chancelio` |
+| Linux portable | Décompresse le `.tar.gz`, puis lance `./chancelio` | `donnees`, à côté du programme |
 
-```
-py -m pip install -r requirements.txt
-```
+L'installateur Windows n'est pas signé : Windows peut afficher un avertissement. Si le Contrôle intelligent des applications de Windows 11
+le bloque, laisse cette protection active et prends la version portable : son programme est celui de Python, signé par son éditeur. Compare l'empreinte du fichier avec
+`SHA256SUMS.txt` avant de l'ouvrir.
 
-Double-clique ensuite sur `Lancer_Chancelio.bat`. Les futures versions compilées contiendront déjà tout.
+Mettre à jour la version installée : ouvre le nouvel installateur. Tes données sont gardées, même après une désinstallation. Pour les effacer,
+utilise d'abord **Tout supprimer** (partie 7).
 
-`Lancer_ConcoursAutomatises.bat` ouvre l'interface de la version 1.0, avec les mêmes données. N'ouvre pas les deux en même temps.
+**Depuis une clé USB**, prends une version portable. Une phrase secrète protège alors ton profil. Ferme Chancelio avant de retirer la clé.
 
-Au premier lancement, le dossier `donnees\` est créé :
+Depuis le code source : `py -m pip install -r requirements.txt`, puis `Lancer_Chancelio.bat`.
 
-| Élément | Emplacement |
-|---|---|
-| Base | `donnees\concours.db` |
-| Sauvegardes | `donnees\sauvegardes\` |
-| Journal technique, sans secrets | `donnees\journaux\application.log` |
-| Exports CSV et JSON | `donnees\exports\` |
+### Reprendre ConcoursAutomatisés
+
+**Tableau de bord → Reprendre mon ancienne version…** (ou **Paramètres → Données et sécurité**), puis choisis le dossier de l'ancienne
+application. Concours, participations, gains, réglages et profil sont copiés. L'ancien dossier n'est pas modifié. Une copie de tes données
+actuelles est faite avant. Avec une version portable ou un autre ordinateur, le profil est à saisir à nouveau.
 
 ## 2. Trouver des concours
 
@@ -88,8 +93,9 @@ Dans **Paramètres → Données et sécurité** :
 
 | Problème | Solution |
 |---|---|
-| Python introuvable | Installe Python, puis les bibliothèques (partie 1) |
+| L'AppImage ne s'ouvre pas | Installe `libfuse2t64` (Ubuntu 24.04), ou prends la version portable |
+| « Ce système bloque l'isolation du navigateur intégré » (Linux) | Réglage de sécurité d'Ubuntu. Participe avec **Ouvrir le concours**, puis **J'ai participé…** |
 | « Chancelio est déjà ouvert » | Regarde près de l'horloge |
 | Une source est en erreur | **Recherche de concours** : colonne « Résultat ». Elle sera réessayée |
 | Rien ne se lance | L'arrêt d'urgence est peut-être actif |
-| Erreur inattendue | Détails dans `donnees\journaux\application.log` |
+| Erreur inattendue | Détails dans `journaux/application.log`, dans le dossier de tes données |

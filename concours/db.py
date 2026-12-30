@@ -1,7 +1,9 @@
 """Base SQLite : connexion, schéma, migrations, sauvegarde et restauration."""
 from __future__ import annotations
 
+import shutil
 import sqlite3
+import tempfile
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -426,6 +428,30 @@ class Base:
             raise ErreurBase(f"Fichier illisible : {e}") from e
         finally:
             src.close()
+
+    def reprendre(self, dossier: Path | str) -> Path:
+        """Reprend les données d'une ancienne version. L'original n'est jamais ouvert : seule une copie l'est."""
+        dossier = Path(dossier)
+        source = next((f for f in (dossier / "donnees" / "concours.db", dossier / "concours.db") if f.is_file()), None)
+        if source is None:
+            raise ErreurBase("Aucune donnée trouvée ici. Choisis le dossier de l'ancienne application, celui qui contient « donnees ».")
+        if source.resolve() == Path(self.chemin).resolve():
+            raise ErreurBase("Ce sont déjà les données utilisées par Chancelio.")
+        with tempfile.TemporaryDirectory(prefix="reprise-", dir=chemins.dossier_donnees()) as tmp:
+            copie = Path(tmp) / "concours.db"
+            shutil.copy2(source, copie)
+            journal_wal = source.with_name(source.name + "-wal")  # dernières écritures, si l'application est encore ouverte
+            if journal_wal.is_file():
+                shutil.copy2(journal_wal, copie.with_name(copie.name + "-wal"))
+            c = sqlite3.connect(copie)
+            try:
+                c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                c.execute("PRAGMA journal_mode=DELETE")
+            except sqlite3.DatabaseError as e:
+                raise ErreurBase(f"Fichier illisible : {e}") from e
+            finally:
+                c.close()
+            return self.restaurer(copie)
 
     def restaurer(self, fichier: Path | str) -> Path:
         """Restaure une sauvegarde. La base actuelle est d'abord sauvegardée."""

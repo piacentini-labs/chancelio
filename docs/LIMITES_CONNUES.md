@@ -46,3 +46,12 @@ Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste �
 - Une date de naissance sans format indiqué est écrite JJ/MM/AAAA : à vérifier.
 - Les sites qui bloquent les navigateurs intégrés doivent être ouverts avec « Ouvrir le concours ».
 - Facebook et Instagram restent manuels.
+
+## Versions compilées
+- L'installateur Windows n'est pas signé : le Contrôle intelligent des applications de Windows 11 peut le bloquer. La version portable fonctionne
+  avec cette protection. Dans les deux versions, `Chancelio.exe` garde l'icône de Python ; la fenêtre et les raccourcis ont celle de Chancelio.
+- Linux : les versions sont contrôlées sous Ubuntu 24.04 (x86_64, glibc). Elles demandent un système aussi récent. Pas de version ARM.
+- L'AppImage demande `libfuse2`. Sinon, prends la version portable.
+- Linux : le trousseau du système n'est pas utilisé par les versions compilées ; une phrase secrète protège le profil.
+- Certains Ubuntu bloquent l'isolation du navigateur intégré : la participation assistée est alors refusée, jamais ouverte sans protection.
+- Aucune mise à jour automatique.

@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter,
@@ -294,12 +294,19 @@ def trouver_confirmation(texte: str, avant: str) -> str | None:
 
 def lancer() -> int:
     demande = json.loads(sys.stdin.buffer.read().decode("utf-8"))
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DisableShaderDiskCache)
     app = QApplication.instance() or QApplication(["Chancelio"])
     app.setApplicationName("Chancelio")
     a = demande.get("apparence") or {}
     Theme.appliquer(app, a.get("theme", "auto"), int(a.get("taille", 100)), False)
     f = FenetreFormulaire(demande)
     f.show()
+    if demande.get("verifier"):  # autocontrôle : page locale, remplie puis fermée
+        def fini():
+            f.resultat = {"remplis": sum(d.action == "remplir" for _, d in f.decisions)}
+            f.close()
+        f.vue.loadFinished.connect(lambda _ok: f.preremplir(fini))
+        QTimer.singleShot(30000, f.close)
     app.exec()
     sys.stdout.write(json.dumps(f.resultat) + "\n")
     sys.stdout.flush()

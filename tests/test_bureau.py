@@ -1,5 +1,7 @@
 """Interface PySide6 : rubriques, actions, notifications, contrastes, données personnelles."""
 import os
+import sqlite3
+import tempfile
 import time
 import unittest
 from datetime import timedelta
@@ -20,8 +22,8 @@ try:
     from concours.bureau.theme import CLAIR, SOMBRE, Theme
 except ImportError:
     QApplication = None
-from concours import chemins, courriels, participation_auto
-from concours.db import Base
+from concours import assistant, chemins, courriels, participation_auto
+from concours.db import ErreurBase
 from concours.depot import Depot, ErreurMetier
 from concours.outils import aujourd_hui
 
@@ -43,6 +45,50 @@ class TestDonneesInterface(TestAvecBase):
         self.assertEqual(self.depot.notifications()[0]["concours_id"], cid)
         self.depot.marquer_notifications_lues()
         self.assertEqual(self.depot.notifications_non_lues(), 0)
+
+    def test_reprise_sans_toucher_a_l_original(self):
+        self.concours(7)
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "donnees"))
+            c = sqlite3.connect(os.path.join(t, "donnees", "concours.db"))
+            self.depot.base.cx().backup(c)
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("UPDATE concours SET titre='Ancien concours'")
+            c.commit()  # application encore ouverte : cette écriture n'est que dans le journal WAL
+
+            def lire():
+                r = {}
+                for n in ("concours.db", "concours.db-wal"):
+                    with open(os.path.join(t, "donnees", n), "rb") as b:
+                        r[n] = b.read()
+                return r
+            avant = lire()
+            self.concours(8)
+            securite = self.depot.base.reprendre(t)
+            self.assertEqual(lire(), avant)
+            c.close()
+            with self.assertRaises(ErreurBase):
+                self.depot.base.reprendre(os.path.join(t, "vide"))
+        self.assertEqual([x["titre"] for x in self.depot.lister_concours({})], ["Ancien concours"])
+        self.assertTrue(securite.is_file())
+        self.assertEqual(list(chemins.dossier_donnees().glob("reprise-*")), [])
+        with self.assertRaises(ErreurBase):
+            self.depot.base.reprendre(chemins.dossier_donnees())
+
+    def test_dossiers_selon_la_version(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {"LOCALAPPDATA": t, "XDG_DATA_HOME": t}), \
+                mock.patch.object(chemins, "COMPILE", True), mock.patch.object(chemins, "DOSSIER_PROGRAMME", chemins.Path(t) / "prog"):
+            os.environ.pop("CONCOURS_HOME", None)
+            self.assertEqual(chemins.dossier_donnees().name.lower(), "chancelio")
+            os.makedirs(os.path.join(t, "prog"))
+            open(os.path.join(t, "prog", "portable.txt"), "w").close()
+            self.assertEqual(chemins.dossier_donnees(), chemins.Path(t) / "prog" / "donnees")
+
+    def test_navigateur_sans_isolation_refuse(self):
+        with mock.patch.object(assistant, "protection_navigateur", return_value=False), \
+                mock.patch.object(assistant.subprocess, "run") as run, self.assertRaises(ErreurMetier):
+            assistant.ouvrir_fenetre({})
+        run.assert_not_called()
 
     def test_pas_d_echeance_si_deja_participe(self):
         cid = self.concours(date_limite=dans(1))
@@ -307,6 +353,22 @@ class TestBureau(TestAvecBase):
             self.f.pages["parametres"].restaurer()
         self.assertEqual(self.messages[-1][0], "Restauration terminée")
         self.assertIsNone(self.depot.concours(self.a)["supprime_le"])
+
+    def test_guides_integres(self):
+        for f in ("INSTALLATION_ET_UTILISATION.md", "CONNEXION_GOOGLE.md", "IA_FACULTATIVE.md", "MENTIONS.txt"):
+            self.assertGreater(len(dialogues.DialogueGuide(self.f, f).vue.toPlainText()), 300)
+
+    def test_autocontrole_refuse_les_vraies_donnees(self):
+        from concours.bureau import verification
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"CONCOURS_HOME": d}):
+            base, rapport = os.path.join(d, "concours.db"), os.path.join(d, "rapport.json")
+            with open(base, "wb") as f:
+                f.write(b"donnees")
+            self.assertEqual(verification.verifier(rapport), 1)
+            with open(rapport, encoding="utf-8") as f:
+                self.assertIn("contient déjà des données", f.read())
+            with open(base, "rb") as f:
+                self.assertEqual(f.read(), b"donnees")
 
     def test_boites_a_messages(self):
         for classe in (dialogues.DialogueCourriels, dialogues.DialoguePropositions):

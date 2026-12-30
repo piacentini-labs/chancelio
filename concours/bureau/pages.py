@@ -19,7 +19,7 @@ from ..outils import format_date_fr, format_horodatage_fr, jours_restants, valid
 from ..secrets_locaux import ErreurSecret
 from .composants import (Barres, Carte, Chiffre, Formulaire, Grille, Messages, Page, Tableau, bouton, ouvrir_url, pastille, rangee, texte,
                          vider)
-from .dialogues import (DialogueCourriels, DialogueIA, DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialoguePropositions,
+from .dialogues import (DialogueCourriels, DialogueGuide, DialogueIA, DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialoguePropositions,
                         DialogueResultat, DialogueSource, DialogueVente, FicheConcours, euros, ouvrir_coffre)
 from .theme import Theme, icone, image
 
@@ -53,7 +53,8 @@ class PageTableau(Page):
         self.bienvenue = Carte()
         self.bienvenue.v.addWidget(texte("Pour commencer", "section"))
         self.bienvenue.v.addWidget(texte("Complète ton profil pour préremplir les formulaires, puis lance une recherche.", "doux"))
-        self.bienvenue.v.addLayout(rangee(bouton("Compléter mon profil", app.ouvrir_profil, "principal", "comptes")))
+        self.bienvenue.v.addLayout(rangee(bouton("Compléter mon profil", app.ouvrir_profil, "principal", "comptes"),
+                                       bouton("Reprendre mon ancienne version…", app.reprendre)))
         self.v.addWidget(self.bienvenue)
         self.chiffres = {c: Chiffre(l, i, t) for c, l, i, t in (
             ("total", "Concours détectés", "recherche", "accent_texte"), ("actifs", "Disponibles", "concours", "accent_texte"),
@@ -765,7 +766,7 @@ class PageComptes(Page):
             self.p_google.addWidget(texte(f"Dernière lecture : {format_horodatage_fr(derniere)}", "petit"))
 
     def guide(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(chemins.RACINE_PROJET / "docs" / "CONNEXION_GOOGLE.md")))
+        DialogueGuide(self.app, "CONNEXION_GOOGLE.md").afficher()
 
     def fichier(self):
         if not ouvrir_coffre(self.app, self.depot):
@@ -895,7 +896,8 @@ class PageParametres(Page):
         c.v.addLayout(rangee(bouton("Phrase secrète…", self.phrase)))
         c = self._carte(v, "Sauvegardes et exports")
         self.donnees = texte("", "petit")
-        c.v.addLayout(rangee(bouton("Sauvegarder maintenant", self.sauvegarder, "principal"), bouton("Restaurer…", self.restaurer)))
+        c.v.addLayout(rangee(bouton("Sauvegarder maintenant", self.sauvegarder, "principal"), bouton("Restaurer…", self.restaurer),
+                             bouton("Reprendre mon ancienne version…", app.reprendre)))
         c.v.addLayout(rangee(bouton("Exporter pour un tableur (CSV)", lambda: self.exporter(self.depot.exporter_csv)),
                              bouton("Exporter mes données (JSON)", lambda: self.exporter(self.depot.exporter_json)),
                              bouton("Ouvrir le dossier", lambda: self._dossier(chemins.dossier_donnees()))))
@@ -925,6 +927,8 @@ class PageParametres(Page):
         c.v.addWidget(texte(f"{NOM_APPLICATION} {VERSION}", "section"))
         c.v.addWidget(texte(f"Créé par {AUTEUR}. Tes données restent sur cet ordinateur. Aucune statistique n'est envoyée.", "doux"))
         c.v.addWidget(texte("Interface : Qt et PySide6, sous licence LGPL v3.", "petit"))
+        c.v.addLayout(rangee(bouton("Lire le guide", lambda: DialogueGuide(app, "INSTALLATION_ET_UTILISATION.md").afficher(), "principal"),
+                             bouton("Licences", lambda: DialogueGuide(app, "MENTIONS.txt").afficher())))
         v.addWidget(c)
         v.addStretch(1)
 

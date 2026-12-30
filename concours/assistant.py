@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from importlib.util import find_spec
+from pathlib import Path
 
 from . import chemins, journal
 from .depot import ConcoursIndisponible, Depot, ErreurMetier
@@ -55,6 +56,21 @@ def preparer(depot: Depot, cid: int) -> dict:
             "apparence": {"theme": depot.parametre("theme"), "taille": depot.parametre_int("taille_texte", 100)}}
 
 
+def protection_navigateur() -> bool:
+    """Sous Linux, le navigateur intégré exige l'isolation du système. Chancelio ne la désactive jamais."""
+    if not sys.platform.startswith("linux"):
+        return True
+    try:
+        if Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns").read_text().strip() == "1":
+            return False
+    except OSError:
+        pass
+    try:
+        return subprocess.run(["unshare", "--user", "--map-root-user", "true"], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return True  # outil absent : la fenêtre dira elle-même si elle ne peut pas s'ouvrir
+
+
 def commande() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, "--formulaire"]
@@ -63,6 +79,9 @@ def commande() -> list[str]:
 
 def ouvrir_fenetre(demande: dict) -> dict:
     """Ouvre la fenêtre et attend sa fermeture (à appeler hors du fil de l'interface)."""
+    if not protection_navigateur():
+        raise ErreurMetier("Ce système bloque l'isolation du navigateur intégré. Pour ta sécurité, Chancelio ne l'ouvre pas : utilise "
+                           "« Ouvrir le concours », puis « J'ai participé… ». Voir le guide, partie Dépannage.")
     p = subprocess.run(commande(), input=json.dumps(demande).encode("utf-8"), stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE)
     lignes = p.stdout.decode("utf-8", "replace").strip().splitlines()

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Chancelio
+Comment=Jeux-concours gratuits accessibles depuis la Belgique
+Exec=chancelio
+Icon=chancelio
+Terminal=false
+Categories=Office;

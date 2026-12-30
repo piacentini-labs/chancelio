@@ -7,7 +7,7 @@ import traceback
 from datetime import datetime, timedelta
 
 from PySide6.QtCore import QEvent, QLockFile, QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QProgressBar, QStackedWidget,
+from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QProgressBar, QStackedWidget,
                                QSystemTrayIcon, QVBoxLayout, QWidget)
 
 from .. import AUTEUR, NOM_APPLICATION, VERSION, assistant, chemins, courriels, journal
@@ -376,6 +376,28 @@ class Application(QMainWindow):
                 self.statut("Profil enregistré.")
             self.rafraichir()
 
+    def reprendre(self):
+        """Copie les données de ConcoursAutomatisés ; l'ancien dossier n'est pas modifié."""
+        if self.tache_en_cours:
+            Messages.alerte(self, "Patiente", "Une tâche est en cours. Attends sa fin.")
+            return
+        dossier = QFileDialog.getExistingDirectory(self, "Dossier de l'ancienne application")
+        if not dossier or not Messages.question(self, "Reprendre mon ancienne version", "Copier ses concours, participations, gains et réglages "
+                                                "dans Chancelio ?\n\nIls remplacent les données actuelles, dont une copie est faite avant. L'ancien "
+                                                "dossier n'est pas modifié."):
+            return
+        try:
+            self.depot.base.reprendre(dossier)
+        except Exception as e:
+            log.exception("Reprise impossible")
+            Messages.alerte(self, "Reprise impossible", str(e))
+            return
+        self.depot.recalculer_tout()
+        n = self.depot.tableau_de_bord()["total"]
+        self.depot.journaliser("info", "sauvegarde", f"Données de l'ancienne version reprises : {n} concours")
+        Messages.info(self, "Reprise terminée", f"{n} concours repris. Ton ancien dossier est intact.")
+        QTimer.singleShot(0, self.reconstruire)
+
     def ouvrir_concours(self, cid: int):
         c = self.depot.concours(cid)
         self.depot.marquer_vu(cid)
@@ -515,6 +537,7 @@ def lancer() -> int:
     if sys.platform == "win32":
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PiacentiniLabs.Chancelio")
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DisableShaderDiskCache)  # aucune trace hors du dossier de données
     app = QApplication(sys.argv)
     app.setApplicationName(NOM_APPLICATION)
     app.setApplicationVersion(VERSION)
@@ -522,7 +545,11 @@ def lancer() -> int:
     app.setDesktopFileName("chancelio")
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(icone_application())
-    verrou = QLockFile(str(chemins.dossier_donnees() / "chancelio.lock"))
+    try:
+        verrou = QLockFile(str(chemins.dossier_donnees() / "chancelio.lock"))
+    except OSError as e:
+        Messages.alerte(None, NOM_APPLICATION, f"Impossible d'écrire les données ici. Place Chancelio dans un dossier modifiable.\n\n{e}")
+        return 1
     if not verrou.tryLock(200):
         Messages.info(None, NOM_APPLICATION, "Chancelio est déjà ouvert.")
         return 0
