@@ -50,7 +50,9 @@ Double-cliquez sur `Lancer_tests.bat` ou exécutez :
 py -3.13 -m unittest discover -s tests -v
 ```
 
-97 tests (base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
+Plus rapide (plusieurs groupes à la fois) : `py -3.13 -X utf8 outils/tester.py`.
+
+116 tests (base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
 revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation automatisée contre un serveur local).
 
 ## Documentation
@@ -66,12 +68,14 @@ ConcoursAutomatises/
 ├── Lancer_ConcoursAutomatises.bat   lancement (double-clic)
 ├── Lancer_tests.bat                 tests automatisés
 ├── main.pyw                         point d'entrée
-├── requirements.txt                 aucune dépendance externe
+├── requirements.txt                 pypdf (lecture des règlements PDF)
 ├── config/sources_defaut.json       sources chargées au premier lancement
 ├── concours/                        code de l'application
 │   ├── db.py                        schéma SQLite, migrations, sauvegarde/restauration
 │   ├── depot.py                     règles métier (concours, tâches, participations, lots…)
 │   ├── analyse.py                   lecture des règlements, catégorisation, étapes manuelles
+│   ├── fiabilite.py                 Belgique, gratuité, valeur, organisateur : décision et preuve
+│   ├── pdf.py                       lecture des règlements PDF
 │   ├── classement.py                score d'intérêt (≠ probabilité de gain)
 │   ├── extraction.py                HTML et RSS/Atom
 │   ├── reseau.py                    client HTTP prudent (robots.txt, limites, erreurs)

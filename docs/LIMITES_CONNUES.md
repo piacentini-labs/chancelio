@@ -3,11 +3,13 @@
 Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste à développer.
 
 ## Découverte
-- La découverte n'est **pas exhaustive** : elle lit uniquement les sources configurées (2 flux actifs par défaut)
+- La découverte n'est **pas exhaustive** : elle lit uniquement les sources configurées (pages belges et flux fournis dans `config/sources_defaut.json`)
   et les URL que vous ajoutez. Aucun moteur de recherche n'est interrogé (pas d'API gratuite fiable disponible).
 - L'analyse des pages repose sur des mots-clés français. Elle peut se tromper (date limite, valeur, organisateur) ;
   la fiche du concours permet de tout corriger. En cas de doute, elle répond « inconnu » plutôt que de deviner.
-- Les règlements au format **PDF** ne sont pas lus (lien conservé, lecture manuelle).
+- Les règlements **PDF** sont lus grâce à `pypdf` (40 premières pages). Un PDF numérisé en image reste illisible.
+- « Belgique : probable » signifie que seule la source est belge : le règlement doit encore être vérifié.
+- Beaucoup d'annonces mènent à Facebook ou Instagram : leurs conditions ne sont pas lues automatiquement.
 - Les pages construites entièrement en JavaScript (sans HTML initial) sont peu ou pas analysables.
 - Les agrégateurs renvoient souvent vers des formulaires de partenaires publicitaires (collecte de données
   marketing) : lisez les consentements avant de participer.

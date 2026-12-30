@@ -93,7 +93,7 @@ robots.txt défavorable, limite atteinte. Une réponse sans message de confirmat
 
 ## 9. Tests
 
-`Lancer_tests.bat` exécute les 97 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
+`Lancer_tests.bat` exécute les 116 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
 les tests réseau utilisent un serveur local, aucun site réel n'est contacté).
 
 ## 10. Dépannage
