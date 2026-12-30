@@ -34,6 +34,11 @@ Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste �
 - Un message envoyé par un prestataire sous un autre nom que l'organisateur n'est pas trouvé.
 - Les messages classés comme indésirables par Gmail ne sont pas lus.
 
+## IA facultative
+- Une proposition dont la phrase n'est pas retrouvée mot pour mot est rejetée, même si elle est juste.
+- L'IA ne lit que le texte déjà enregistré par Chancelio. Elle ne lit ni les images, ni Facebook ou Instagram.
+- Elle n'aide pas à remplir les formulaires.
+
 ## Participation assistée
 - La reconnaissance des champs couvre le français, le néerlandais et l'anglais. Un champ douteux est laissé vide.
 - Une date de naissance sans format indiqué est écrite JJ/MM/AAAA : à vérifier.

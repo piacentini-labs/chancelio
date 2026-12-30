@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..analyse import LIBELLES_MOTIFS, TYPES_LOTS
 from ..classement import detail_vers_texte, niveau_confiance, probabilite_texte
-from .. import courriels
+from .. import courriels, ia
 from ..coffre import LONGUEUR_MINI, CoffreSecrets, protection_systeme_disponible
 from ..comptes import CompteGoogle
 from ..depot import Depot, ErreurMetier, calcul_montant_net
@@ -632,3 +632,129 @@ class DialogueCourriels(Dialogue):
                                 notes).afficher():
                 courriels.terminer(self.depot, m["id_message"])
         self._agir(action)
+
+
+class DialogueIA(Dialogue):
+    """Réglage de l'IA facultative."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, "IA facultative", largeur=680)
+        self.app, self.depot, self.ia = app, app.depot, ia.AssistantIA(app.depot)
+        ttk.Label(self.corps, wraplength=640, style="Doux.TLabel",
+                  text="Chancelio fonctionne entièrement sans IA. Si tu l'actives, elle lit le texte public d'un concours et propose "
+                       "les informations manquantes avec la phrase qui les prouve. Tu décides toujours. Ton profil, tes participations "
+                       "et tes e-mails ne lui sont jamais transmis.").pack(anchor="w", pady=(0, 8))
+        g = ttk.Frame(self.corps)
+        g.pack(fill="x")
+        self.v_mode = tk.StringVar(value=ia.MODES[self.ia.mode])
+        self.v_modele = tk.StringVar(value=self.depot.parametre("ia_modele"))
+        self.v_adresse = tk.StringVar(value=self.depot.parametre("ia_adresse"))
+        self.v_cle, self.v_max = tk.StringVar(), tk.StringVar(value=self.depot.parametre("ia_max_jour"))
+        mode = ttk.Combobox(g, textvariable=self.v_mode, values=list(ia.MODES.values()), state="readonly", width=40)
+        mode.bind("<<ComboboxSelected>>", lambda e: self._etat())
+        self.c_modele = ttk.Combobox(g, textvariable=self.v_modele, width=40)
+        self.b_detecter = ttk.Button(g, text="Détecter", command=self._detecter)
+        self.enligne = [ttk.Entry(g, textvariable=self.v_adresse, width=42), ttk.Entry(g, textvariable=self.v_cle, show="•", width=42),
+                        ttk.Entry(g, textvariable=self.v_max, width=8)]
+        cle = "Clé (laisser vide pour garder l'actuelle)" if self.ia.cle_enregistree else "Clé du service"
+        for i, (texte, w) in enumerate((("Mode", mode), ("Modèle", self.c_modele), ("Adresse du service", self.enligne[0]),
+                                        (cle, self.enligne[1]), ("Demandes par jour, maximum", self.enligne[2]))):
+            ttk.Label(g, text=texte, wraplength=190).grid(row=i, column=0, sticky="w", pady=3, padx=(0, 8))
+            w.grid(row=i, column=1, sticky="w")
+        self.b_detecter.grid(row=1, column=2, padx=6)
+        self.aide = ttk.Label(self.corps, wraplength=640, style="Doux.TLabel")
+        self.aide.pack(anchor="w", pady=8)
+        self.b_oublier = ttk.Button(self.corps, text="Effacer la clé enregistrée", command=self._oublier)
+        self.b_oublier.pack(anchor="w")
+        self._etat()
+
+    def _mode(self):
+        return next(k for k, v in ia.MODES.items() if v == self.v_mode.get())
+
+    def _etat(self):
+        m = self._mode()
+        self.c_modele.configure(state="disabled" if m == "desactivee" else "normal")
+        self.b_detecter.configure(state="normal" if m == "locale" else "disabled")
+        for w in self.enligne:
+            w.configure(state="normal" if m == "en_ligne" else "disabled")
+        self.b_oublier.configure(state="normal" if self.ia.cle_enregistree else "disabled")
+        self.aide.configure(text={
+            "desactivee": "Aucun texte n'est transmis.\n",
+            "locale": "Gratuit et sans envoi sur Internet. Ollama doit être installé : voir docs/IA_FACULTATIVE.md.\n",
+            "en_ligne": "Le texte public du concours est envoyé à ce service. Certains services sont payants : vérifie ses tarifs "
+                        "avant de l'utiliser. La clé est gardée dans le coffre chiffré."}[m])
+
+    def _detecter(self):
+        try:
+            modeles = self.ia.modeles_locaux()
+        except ErreurMetier as e:
+            messagebox.showwarning("Ollama", str(e), parent=self)
+            return
+        self.c_modele.configure(values=modeles)
+        if modeles and self.v_modele.get() not in modeles:
+            self.v_modele.set(modeles[0])
+        messagebox.showinfo("Ollama", f"{len(modeles)} modèle(s) installé(s).", parent=self)
+
+    def _oublier(self):
+        self.ia.oublier_cle()
+        self._etat()
+
+    def valider(self):
+        m, n = self._mode(), self.v_max.get().strip()
+        if m == "en_ligne":
+            if not n.isdigit() or not 1 <= int(n) <= 500:
+                raise ErreurMetier("Nombre de demandes par jour : entre 1 et 500.")
+            if self.v_cle.get().strip() and not ouvrir_coffre(self, self.depot):
+                return None
+        self.ia.configurer(m, self.v_modele.get(), self.v_adresse.get(), self.v_cle.get())
+        if m == "en_ligne":
+            self.depot.definir_parametre("ia_max_jour", n)
+        return True
+
+
+class DialoguePropositions(Dialogue):
+    """Propositions de l'IA : l'utilisateur lit la phrase et décide."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, "Propositions de l'IA", largeur=960, hauteur=560)
+        self.app, self.depot = app, app.depot
+        self.bouton_ok.pack_forget()
+        self.tableau = Tableau(self.corps, [("titre", "Concours", 380), ("champ", "Information", 180), ("valeur", "Proposition", 160),
+                                            ("note", "Remarque", 200)], hauteur=11)
+        self.tableau.pack(fill="both", expand=True, pady=(0, 6))
+        self.tableau.lier_selection(self._detail)
+        self.detail = ttk.Label(self.corps, wraplength=910, justify="left")
+        self.detail.pack(anchor="w", pady=4)
+        b = ttk.Frame(self.corps)
+        b.pack(fill="x")
+        for texte, action in (("Accepter", lambda: self._agir(ia.accepter)), ("Refuser", lambda: self._agir(ia.refuser)),
+                              ("Ouvrir le règlement", self._ouvrir)):
+            ttk.Button(b, text=texte, command=action).pack(side="left", padx=(0, 6))
+        self._remplir()
+
+    def _remplir(self):
+        self.lignes = {p["id"]: p for p in ia.lister(self.depot)}
+        self.tableau.remplir([(i, (p["titre"], ia.CHAMPS[p["champ"]], ia.libelle_valeur(p["champ"], p["valeur"]),
+                                   "Contredit la fiche" if p["contredit"] else ""), ("urgent",) if p["contredit"] else ())
+                              for i, p in self.lignes.items()])
+        self._detail()
+
+    def _detail(self):
+        p = self.lignes.get(self.tableau.id_selectionne())
+        self.detail.configure(text=f"Phrase du règlement : « {p['citation']} »" if p else
+                              "Sélectionne une proposition." if self.lignes else "Aucune proposition à vérifier.")
+
+    def _agir(self, action):
+        pid = self.tableau.id_selectionne()
+        if pid in self.lignes:
+            try:
+                action(self.depot, pid)
+            except ErreurMetier as e:
+                messagebox.showwarning("Action impossible", str(e), parent=self)
+            self._remplir()
+            self.app.rafraichir_tout()
+
+    def _ouvrir(self):
+        p = self.lignes.get(self.tableau.id_selectionne())
+        if p:
+            ouvrir_url(p["url_reglement"] or p["url"], self)

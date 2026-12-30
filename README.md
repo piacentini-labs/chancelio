@@ -52,7 +52,7 @@ py -3.13 -m unittest discover -s tests -v
 
 Plus rapide (plusieurs groupes à la fois) : `py -3.13 -X utf8 outils/tester.py`.
 
-161 tests (compte Google, e-mails, coffre, formulaires, base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
+179 tests (IA facultative, compte Google, e-mails, coffre, formulaires, base, doublons, classement, passage en manuel, dates, participations, limites, doublons de soumission,
 revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation automatisée contre un serveur local).
 
 ## Documentation
@@ -60,6 +60,7 @@ revente, persistance, sauvegarde, réseau, arrêt d'urgence, participation autom
 - [Installation et utilisation](docs/INSTALLATION_ET_UTILISATION.md)
 - [Ajouter une source de concours](docs/AJOUTER_UNE_SOURCE.md)
 - [Connecter un compte Google](docs/CONNEXION_GOOGLE.md)
+- [IA facultative](docs/IA_FACULTATIVE.md)
 - [Limites connues de la version 1.0](docs/LIMITES_CONNUES.md)
 
 ## Structure
@@ -84,6 +85,7 @@ ConcoursAutomatises/
 │   ├── participation_auto.py        participation automatisée encadrée + profil chiffré
 │   ├── coffre.py                    coffre chiffré Windows, Linux et portable
 │   ├── formulaires.py               reconnaissance et préremplissage des champs
+│   ├── ia.py                        IA facultative : propositions contrôlées, jamais appliquées seules
 │   ├── comptes.py                   connexion Google en lecture seule
 │   ├── courriels.py                 confirmations et gains possibles reçus par e-mail
 │   ├── assistant.py                 participation assistée : contrôles et enregistrement

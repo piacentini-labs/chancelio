@@ -8,13 +8,13 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..analyse import TYPES_LOTS
 from ..classement import niveau_confiance, probabilite_texte
-from .. import assistant
+from .. import assistant, ia
 from ..coffre import CoffreSecrets
 from ..depot import ErreurMetier
 from ..outils import format_horodatage_fr, jours_restants, valider_url
 from .composants import (COULEURS, POLICE_GRAS, Tableau, cle_depuis_libelle, date_fr, demander_confirmation, euros,
                          libelle, ouvrir_url, texte_jours)
-from .dialogues import (DialogueCompteGoogle, DialogueCourriels, DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialogueResultat, DialogueSource,
+from .dialogues import (DialogueCompteGoogle, DialogueIA, DialoguePropositions, DialogueCourriels, DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialogueResultat, DialogueSource,
                         DialogueVente, FicheConcours, ouvrir_coffre)
 
 
@@ -214,6 +214,23 @@ class OngletDecouverte(OngletBase):
         b2.pack_configure(side="bottom")
         self.tableau.pack_forget()
         self.tableau.pack(fill="both", expand=True)
+        self.barre_ia = ttk.Frame(self)  # visible seulement si l'IA est activée
+        ttk.Button(self.barre_ia, text="Lire la sélection avec l'IA", command=self.lire_ia).pack(side="left")
+        ttk.Button(self.barre_ia, text="Lire les concours incomplets", command=app.analyser_ia).pack(side="left", padx=4)
+        self.btn_propositions = ttk.Button(self.barre_ia, command=self.propositions)
+        self.btn_propositions.pack(side="left", padx=4)
+
+    def lire_ia(self):
+        ids = self.tableau.ids_selectionnes()
+        if len(ids) > ia.LOT_MAX:
+            messagebox.showinfo("Sélection", f"Sélectionnez {ia.LOT_MAX} concours au maximum.", parent=self)
+        elif ids:
+            self.app.analyser_ia(ids)
+        else:
+            messagebox.showinfo("Sélection", "Sélectionnez un ou plusieurs concours.", parent=self)
+
+    def propositions(self):
+        DialoguePropositions(self, self.app).afficher()
 
     def effacer_filtres(self):
         for v in self.v.values():
@@ -250,6 +267,12 @@ class OngletDecouverte(OngletBase):
             libelle("statut", c["statut"]) + (" (corbeille)" if c.get("supprime_le") else ""), libelle("tri", c["gratuit"]),
             libelle("tri", c["eligible_belgique"]), niveau_confiance(c, c, c.get("fiabilite_source")), probabilite_texte(c),
             c.get("source") or "", (c.get("decouvert_le") or "")[:10]), _tags_concours(c)) for c in lignes])
+        propositions = ia.lister(self.depot)
+        if propositions or ia.AssistantIA(self.depot).active:
+            self.btn_propositions.configure(text=f"Propositions à vérifier ({len(propositions)})")
+            self.barre_ia.pack(side="bottom", fill="x", pady=(6, 0), before=self.tableau)
+        else:
+            self.barre_ia.pack_forget()
         n_file = self.app.decouverte.elements_en_attente()
         self.btn_file.configure(text=f"Reprendre la file ({n_file} en attente)")
         self.compte.configure(text=f"{len(lignes)} concours affiché(s)")
@@ -769,6 +792,7 @@ class OngletParametres(OngletBase):
         d.pack(side="left", fill="both", expand=True)
         for texte, cmd in [("Mon profil de participant (chiffré)…", self.ouvrir_profil),
                            ("Mon compte Google (e-mails de confirmation)…", self.compte_google),
+                           ("IA facultative…", self.reglages_ia),
                            ("Phrase secrète du coffre…", self.phrase_secrete),
                            ("Sauvegarder la base maintenant", self.sauvegarder),
                            ("Restaurer une sauvegarde…", self.restaurer),
@@ -836,6 +860,10 @@ class OngletParametres(OngletBase):
         self.depot.journaliser("info", "parametres", "Réglages enregistrés")
         messagebox.showinfo("Réglages", "Réglages enregistrés.", parent=self)
         self.rafraichir()
+
+    def reglages_ia(self):
+        if DialogueIA(self, self.app).afficher():
+            self.app.rafraichir_tout()
 
     def compte_google(self):
         if ouvrir_coffre(self, self.depot):

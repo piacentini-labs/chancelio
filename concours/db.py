@@ -261,6 +261,22 @@ CREATE TABLE IF NOT EXISTS courriels (
 );
 CREATE INDEX IF NOT EXISTS idx_courriels_statut ON courriels(statut);
 """),
+    (5, "Propositions de l'IA facultative", """
+ALTER TABLE conditions ADD COLUMN ia_empreinte TEXT;
+CREATE TABLE IF NOT EXISTS propositions_ia (
+    id           INTEGER PRIMARY KEY,
+    concours_id  INTEGER NOT NULL REFERENCES concours(id) ON DELETE CASCADE,
+    champ        TEXT NOT NULL,
+    valeur       TEXT NOT NULL,
+    citation     TEXT NOT NULL,
+    contredit    INTEGER NOT NULL DEFAULT 0,
+    modele       TEXT,
+    empreinte    TEXT NOT NULL,
+    statut       TEXT NOT NULL DEFAULT 'a_decider' CHECK (statut IN ('a_decider','acceptee','refusee')),
+    cree_le      TEXT NOT NULL,
+    UNIQUE (concours_id, champ, valeur, empreinte)
+);
+"""),
 ]
 VERSION_SCHEMA = MIGRATIONS[-1][0]
 

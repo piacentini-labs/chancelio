@@ -14,6 +14,7 @@ from ..comptes import CompteGoogle
 from ..courriels import LecteurCourriels
 from ..decouverte import Decouverte
 from ..depot import Depot, ErreurMetier
+from ..ia import LOT_MAX, AssistantIA
 from ..participation_auto import MoteurParticipation
 from ..reseau import ClientHTTP
 from .composants import COULEURS, Notification, appliquer_style
@@ -275,6 +276,26 @@ class Application(tk.Tk):
                 messagebox.showinfo("E-mails des organisateurs", bilan.resume(), parent=self)
 
         self.executer_fond("Lecture des e-mails", travail, fin)
+
+    # ------------------------------------------------------------ IA facultative
+    def analyser_ia(self, ids=None):
+        ia = AssistantIA(self.depot)
+        if self._arret_bloque() or not ia.active:
+            return
+        if ia.mode == "en_ligne" and not ouvrir_coffre(self, self.depot):
+            return
+        ids = ids or ia.a_analyser()
+        if not ids:
+            messagebox.showinfo("IA", "Aucun concours incomplet à lire.", parent=self)
+            return
+
+        def fin(r):
+            lus, n, rates = r
+            texte = f"{lus} concours lu(s), {n} proposition(s) à vérifier." + (f" {rates} non lu(s) : voir le journal." if rates else "")
+            self.statut("IA : " + texte, 1)
+            messagebox.showinfo("Lecture par l'IA", texte, parent=self)
+
+        self.executer_fond("Lecture par l'IA", lambda p: ia.analyser_plusieurs(ids[:LOT_MAX], p), fin)
 
     def traiter_file(self):
         if self._arret_bloque():

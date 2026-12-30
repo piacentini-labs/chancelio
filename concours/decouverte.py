@@ -20,6 +20,7 @@ from .analyse import analyser_concours, analyser_texte, empreinte_texte
 from .depot import Depot, ErreurMetier
 from .extraction import (FluxInvalide, analyser_flux, analyser_html, est_reseau_social, lien_participation,
                          lien_reglement, liens_de_page, texte_depuis_html)
+from .ia import conserver_acceptees
 from .outils import (UrlInvalide, aujourd_hui, date_depuis_iso, date_vers_iso, domaine, jours_restants, maintenant_iso,
                      normaliser_url, valider_url)
 from .pdf import texte_pdf
@@ -488,6 +489,8 @@ class Decouverte:
             # règlement vérifié et inchangé : on ne remplace pas les choix de l'utilisateur
             nouvelles = {k: nouvelles[k] for k in ("empreinte", "analyse_le", "captcha") if k in nouvelles}
             nouvelles["captcha"] = int(nouvelles.get("captcha") or cond.get("captcha") or 0)
+        else:
+            conserver_acceptees(cond, nouvelles)
         self.depot.enregistrer_conditions(cid, nouvelles)
         if changements:
             self.depot.journaliser("avertissement", "actualisation", "Changements : " + " ; ".join(changements), cid)

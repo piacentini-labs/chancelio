@@ -34,6 +34,11 @@ PARAMETRES_DEFAUT = {
     "derniere_decouverte": "",
     "frequence_courriels_heures": "6",
     "derniere_lecture_courriels": "",
+    "ia_mode": "desactivee",
+    "ia_modele": "",
+    "ia_adresse": "",
+    "ia_max_jour": "30",
+    "ia_compteur": "",
     "derniere_sauvegarde_auto": "",
 }
 
