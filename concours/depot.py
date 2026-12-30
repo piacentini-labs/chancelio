@@ -32,6 +32,8 @@ PARAMETRES_DEFAUT = {
     "max_elements_par_source": "40",
     "age_max_annonce_jours": "120",
     "derniere_decouverte": "",
+    "frequence_courriels_heures": "6",
+    "derniere_lecture_courriels": "",
     "derniere_sauvegarde_auto": "",
 }
 
@@ -976,6 +978,12 @@ class Depot:
             actions.append({"type": "verifier", "priorite": 1, "concours_id": p["concours_id"],
                             "texte": f"[À vérifier] Participation du {p['horodatage'][:10]} : {p['titre'][:80]}",
                             "date_limite": None})
+        for m in self.base.tous("SELECT m.sorte, m.sujet, m.concours_id, m.repondre_avant FROM courriels m WHERE m.statut='a_traiter' "
+                                "ORDER BY m.sorte<>'gain', m.recu_le DESC LIMIT 10"):
+            nature = {"gain": "Gain possible", "action": "Action demandée"}.get(m["sorte"], "À regarder")
+            actions.append({"type": "courriel", "priorite": 1 if m["sorte"] in ("gain", "action") else 2,
+                            "concours_id": m["concours_id"], "texte": f"[E-mail] {nature} : {(m['sujet'] or '')[:80]}",
+                            "date_limite": m["repondre_avant"]})
         auj = aujourd_hui().isoformat()
         for p in self.base.tous("""SELECT p.id, p.concours_id, c.titre, p.date_resultats_prevue FROM participations p
                                    JOIN concours c ON c.id=p.concours_id

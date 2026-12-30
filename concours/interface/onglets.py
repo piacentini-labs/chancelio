@@ -14,7 +14,7 @@ from ..depot import ErreurMetier
 from ..outils import format_horodatage_fr, jours_restants, valider_url
 from .composants import (COULEURS, POLICE_GRAS, Tableau, cle_depuis_libelle, date_fr, demander_confirmation, euros,
                          libelle, ouvrir_url, texte_jours)
-from .dialogues import (DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialogueResultat, DialogueSource,
+from .dialogues import (DialogueCompteGoogle, DialogueCourriels, DialogueLot, DialogueParticipation, DialoguePhrase, DialogueProfil, DialogueResultat, DialogueSource,
                         DialogueVente, FicheConcours, ouvrir_coffre)
 
 
@@ -139,7 +139,8 @@ class OngletTableauBord(OngletBase):
         a = self._actions.get(s[0])
         if not a:
             return
-        onglet = {"manuel": "manuel", "verifier": "participations", "resultat": "participations", "auto": "auto"}[a["type"]]
+        onglet = {"manuel": "manuel", "verifier": "participations", "resultat": "participations", "auto": "auto",
+                  "courriel": "participations"}[a["type"]]
         self.app.afficher_onglet(onglet)
         if a["type"] == "manuel":
             self.app.onglets["manuel"].selectionner_concours(a["concours_id"])
@@ -575,6 +576,7 @@ class OngletParticipations(OngletBase):
         cb.bind("<<ComboboxSelected>>", lambda e: self.rafraichir())
         ttk.Button(b, text="Modifier…", command=self.modifier).pack(side="left", padx=(12, 4))
         ttk.Button(b, text="Déclarer le résultat…", style="Accent.TButton", command=self.resultat).pack(side="left", padx=4)
+        ttk.Button(b, text="E-mails des organisateurs…", command=self.courriels).pack(side="left", padx=4)
         ttk.Button(b, text="Annuler la participation", command=self.annuler).pack(side="left", padx=4)
         ttk.Button(b, text="Ouvrir le concours", command=self.ouvrir).pack(side="left", padx=4)
         self.tableau = Tableau(self, [
@@ -599,7 +601,8 @@ class OngletParticipations(OngletBase):
             elif p.get("preuve"):
                 try:
                     pj = json.loads(p["preuve"])
-                    preuve = f"HTTP {pj.get('http')} — « {pj.get('message_trouve') or 'aucun message reconnu'} »"
+                    origine = f"HTTP {pj['http']}" if pj.get("http") else pj.get("origine") or "preuve"
+                    preuve = f"{origine} — « {pj.get('message_trouve') or pj.get('confirmation') or 'aucun message reconnu'} »"
                 except (TypeError, ValueError):
                     preuve = p["preuve"][:80]
             if p.get("notes"):
@@ -613,6 +616,9 @@ class OngletParticipations(OngletBase):
                                      date_fr(p.get("date_resultats_prevue")),
                                      {"gagne": "Gagné", "perdu": "Perdu"}.get(p.get("resultat"), ""), preuve), tags))
         self.tableau.remplir(lignes)
+
+    def courriels(self):
+        DialogueCourriels(self, self.app).afficher()
 
     def _p(self):
         pid = self.tableau.id_selectionne()
@@ -729,6 +735,7 @@ class OngletParametres(OngletBase):
         ("pays_residence", "Pays de résidence", ["Belgique", "France", "Luxembourg", "Pays-Bas", "Suisse"]),
         ("langue", "Langue de l'interface", ["fr"]),
         ("frequence_actualisation_heures", "Découverte automatique toutes les … heures (0 = jamais)", None),
+        ("frequence_courriels_heures", "Lecture des e-mails toutes les … heures (0 = jamais)", None),
         ("max_elements_par_source", "Éléments lus par source et par découverte", None),
         ("max_participations_jour", "Participations automatiques maximum par jour", None),
         ("delai_min_par_site_s", "Délai minimum entre deux requêtes vers un même site (s)", None),
@@ -761,6 +768,7 @@ class OngletParametres(OngletBase):
         d = ttk.LabelFrame(haut, text="Données et sécurité", padding=8)
         d.pack(side="left", fill="both", expand=True)
         for texte, cmd in [("Mon profil de participant (chiffré)…", self.ouvrir_profil),
+                           ("Mon compte Google (e-mails de confirmation)…", self.compte_google),
                            ("Phrase secrète du coffre…", self.phrase_secrete),
                            ("Sauvegarder la base maintenant", self.sauvegarder),
                            ("Restaurer une sauvegarde…", self.restaurer),
@@ -803,7 +811,7 @@ class OngletParametres(OngletBase):
                               for s in self.depot.sources()])
 
     def enregistrer(self):
-        bornes = {"frequence_actualisation_heures": (0, 720), "max_elements_par_source": (1, 500),
+        bornes = {"frequence_actualisation_heures": (0, 720), "frequence_courriels_heures": (0, 720), "max_elements_par_source": (1, 500),
                   "max_participations_jour": (0, 500), "delai_min_par_site_s": (1, 3600),
                   "max_requetes_par_site_heure": (1, 3600), "delai_entre_participations_s": (5, 3600)}
         valeurs = {}
@@ -828,6 +836,10 @@ class OngletParametres(OngletBase):
         self.depot.journaliser("info", "parametres", "Réglages enregistrés")
         messagebox.showinfo("Réglages", "Réglages enregistrés.", parent=self)
         self.rafraichir()
+
+    def compte_google(self):
+        if ouvrir_coffre(self, self.depot):
+            DialogueCompteGoogle(self, self.app).afficher()
 
     def phrase_secrete(self):
         coffre = CoffreSecrets(self.depot.base)

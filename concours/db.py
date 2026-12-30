@@ -244,6 +244,23 @@ CREATE TABLE IF NOT EXISTS coffre_cles (
     cree_le TEXT NOT NULL
 );
 """),
+    (4, "E-mails des organisateurs", """
+CREATE TABLE IF NOT EXISTS courriels (
+    id_message        TEXT PRIMARY KEY,
+    recu_le           TEXT NOT NULL,
+    sorte             TEXT NOT NULL CHECK (sorte IN ('gain','action','confirmation','perdu','autre')),
+    statut            TEXT NOT NULL CHECK (statut IN ('a_traiter','applique','traite','ignore')),
+    domaine           TEXT,
+    sujet             TEXT,
+    extrait           TEXT,
+    concours_id       INTEGER REFERENCES concours(id) ON DELETE SET NULL,
+    participation_id  INTEGER REFERENCES participations(id) ON DELETE SET NULL,
+    alertes           TEXT,
+    repondre_avant    TEXT,
+    cree_le           TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_courriels_statut ON courriels(statut);
+"""),
 ]
 VERSION_SCHEMA = MIGRATIONS[-1][0]
 

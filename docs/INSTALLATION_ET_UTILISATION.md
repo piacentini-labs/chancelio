@@ -112,7 +112,7 @@ ne peut pas être retrouvée ; il faut alors effacer le profil et le saisir à n
 
 ## 10. Tests
 
-`Lancer_tests.bat` exécute les 142 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
+`Lancer_tests.bat` exécute les 161 tests dans un dossier temporaire (vos données ne sont jamais touchées ;
 les tests réseau utilisent un serveur local, aucun site réel n'est contacté).
 
 ## 11. Dépannage

@@ -9,6 +9,9 @@ from datetime import datetime, timedelta
 from tkinter import messagebox, ttk
 
 from .. import NOM_APPLICATION, VERSION, journal
+from ..coffre import CoffreSecrets
+from ..comptes import CompteGoogle
+from ..courriels import LecteurCourriels
 from ..decouverte import Decouverte
 from ..depot import Depot, ErreurMetier
 from ..participation_auto import MoteurParticipation
@@ -142,6 +145,10 @@ class Application(tk.Tk):
                     trop_vieux = True
                 if trop_vieux:
                     self.lancer_decouverte(automatique=True)
+            if not self.tache_en_cours and self._courriels_a_lire():
+                self.lire_courriels(automatique=True)
+        except Exception:
+            log.exception("Tâches périodiques")
         finally:
             self.after(60_000, self._planificateur)
 
@@ -215,6 +222,59 @@ class Application(tk.Tk):
                                     "été traitées normalement) :\n• " + "\n• ".join(rapport.erreurs[:12]), parent=self)
 
         self.executer_fond("Découverte des concours", lambda p: self.decouverte.executer(source_ids, p), fin)
+
+    # ------------------------------------------------------------ compte Google
+    def _courriels_a_lire(self) -> bool:
+        freq = self.depot.parametre_int("frequence_courriels_heures", 6)
+        if freq <= 0 or self.depot.arret.actif or not CompteGoogle(self.depot).connecte:
+            return False
+        if CoffreSecrets(self.depot.base).etat() != "ouvert":
+            return False  # jamais de demande de phrase secrète en arrière-plan
+        try:
+            return datetime.fromisoformat(self.depot.parametre("derniere_lecture_courriels") or "2000-01-01") < (
+                datetime.now() - timedelta(hours=freq))
+        except ValueError:
+            return True
+
+    def connecter_google(self):
+        if self._arret_bloque() or not ouvrir_coffre(self, self.depot):
+            return
+
+        def fin(_adresse):
+            messagebox.showinfo("Compte Google", "Compte connecté en lecture seule.", parent=self)
+            self.after(200, self.lire_courriels)
+
+        self.executer_fond("Connexion Google : réponds dans ton navigateur", lambda p: CompteGoogle(self.depot).connecter(), fin)
+
+    def lire_courriels(self, automatique=False):
+        if not automatique and (self._arret_bloque() or not ouvrir_coffre(self, self.depot)):
+            return
+        if not CompteGoogle(self.depot).connecte:
+            messagebox.showinfo("Compte Google", "Connecte d'abord ton compte dans Paramètres → Mon compte Google.", parent=self)
+            return
+
+        def travail(p):
+            try:
+                return LecteurCourriels(self.depot).executer(p)
+            except ErreurMetier as e:
+                if not automatique:
+                    raise
+                # en arrière-plan : trace dans le journal, nouvel essai à la prochaine échéance
+                self.depot.definir_parametre("derniere_lecture_courriels", datetime.now().isoformat(timespec="seconds"))
+                self.depot.journaliser("avertissement", "courriels", str(e))
+                return None
+
+        def fin(bilan):
+            if bilan is None:
+                self.statut("Lecture des e-mails impossible : voir le journal.")
+                return
+            self.statut("E-mails : " + bilan.resume(), 1)
+            if bilan.gains or bilan.confirmes or bilan.a_traiter:
+                self.notifier("E-mails des organisateurs", bilan.resume())
+            elif not automatique:
+                messagebox.showinfo("E-mails des organisateurs", bilan.resume(), parent=self)
+
+        self.executer_fond("Lecture des e-mails", travail, fin)
 
     def traiter_file(self):
         if self._arret_bloque():

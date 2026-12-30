@@ -4,16 +4,19 @@ from __future__ import annotations
 import json
 import tkinter as tk
 from datetime import datetime
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from ..analyse import LIBELLES_MOTIFS, TYPES_LOTS
 from ..classement import detail_vers_texte, niveau_confiance, probabilite_texte
+from .. import courriels
 from ..coffre import LONGUEUR_MINI, CoffreSecrets, protection_systeme_disponible
+from ..comptes import CompteGoogle
 from ..depot import Depot, ErreurMetier, calcul_montant_net
 from ..outils import date_depuis_iso, format_date_fr, parse_date_fr, parse_montant
 from ..participation_auto import CHAMPS_PROFIL, Profil
 from ..secrets_locaux import ErreurSecret
-from .composants import COULEURS, POLICE_GRAS, Dialogue, Formulaire, cle_depuis_libelle, euros, libelle
+from .composants import (COULEURS, POLICE_GRAS, Dialogue, Formulaire, Tableau, cle_depuis_libelle, euros, libelle,
+                         ouvrir_url)
 
 OUI_NON = ["Oui", "Non", "Inconnu"]
 
@@ -261,7 +264,7 @@ def _periode(c):
 
 
 class DialogueResultat(Dialogue):
-    def __init__(self, parent, depot: Depot, pid: int):
+    def __init__(self, parent, depot: Depot, pid: int, resultat: str = "Perdu", preuve: str = "", notes: str = ""):
         super().__init__(parent, "Déclarer le résultat", largeur=640)
         self.depot, self.pid = depot, pid
         p = depot.participation(pid)
@@ -271,12 +274,13 @@ class DialogueResultat(Dialogue):
                   text="Un gain ne peut être enregistré qu'avec une preuve : e-mail de l'organisateur, courrier, "
                        "référence, publication officielle des gagnants…").pack(anchor="w", pady=(2, 8))
         self.form = Formulaire(self.corps, [
-            {"cle": "resultat", "libelle": "Résultat", "type": "liste", "options": ["Gagné", "Perdu"], "valeur": "Perdu"},
-            {"cle": "preuve", "libelle": "Preuve (obligatoire si gagné)", "type": "multi", "hauteur": 4},
+            {"cle": "resultat", "libelle": "Résultat", "type": "liste", "options": ["Gagné", "Perdu"], "valeur": resultat},
+            {"cle": "preuve", "libelle": "Preuve (obligatoire si gagné)", "type": "multi", "hauteur": 4,
+             "valeur": preuve},
             {"cle": "date", "libelle": "Date du résultat", "valeur": datetime.now().strftime("%d/%m/%Y")},
             {"cle": "nom_lot", "libelle": "Lot gagné", "valeur": c.get("lot_description") or c.get("titre")},
             {"cle": "valeur", "libelle": "Valeur commerciale (€)", "valeur": montant_affiche(c.get("valeur_estimee"))},
-            {"cle": "notes", "libelle": "Notes", "type": "multi", "hauteur": 2},
+            {"cle": "notes", "libelle": "Notes", "type": "multi", "hauteur": 2, "valeur": notes},
         ])
         self.form.pack(fill="x")
 
@@ -481,3 +485,150 @@ class DialogueSource(Dialogue):
         return self.depot.ajouter_source(v["nom"], v["type"], v["url"], actif=v["actif"], fiabilite=fiab,
                                          description=v["description"] or None, motif_liens=v["motif_liens"] or None,
                                          analyser_pages=v["analyser_pages"])
+
+
+class DialogueCompteGoogle(Dialogue):
+    """État du compte, fichier d'accès, connexion et déconnexion."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, "Mon compte Google", largeur=640)
+        self.app, self.compte = app, CompteGoogle(app.depot)
+        self.bouton_ok.pack_forget()
+        ttk.Label(self.corps, wraplength=600, style="Doux.TLabel",
+                  text="Sert uniquement à retrouver les e-mails des organisateurs auprès desquels tu as participé. Chancelio ne "
+                       "peut ni envoyer, ni modifier, ni supprimer un message. Ton mot de passe reste chez Google.").pack(anchor="w")
+        self.etat = ttk.Label(self.corps, font=POLICE_GRAS, wraplength=600)
+        self.etat.pack(anchor="w", pady=10)
+        for texte, action in (("1. Choisir le fichier d'accès Google…", self._fichier), ("2. Connecter mon compte", self._connecter),
+                              ("Lire les e-mails maintenant", self._lire), ("Déconnecter et effacer l'accès", self._deconnecter)):
+            ttk.Button(self.corps, text=texte, command=action).pack(fill="x", pady=2)
+        ttk.Label(self.corps, wraplength=600, style="Doux.TLabel",
+                  text="Le guide « docs/CONNEXION_GOOGLE.md » explique comment obtenir ce fichier gratuitement.").pack(anchor="w", pady=6)
+        self._montrer()
+
+    def _montrer(self):
+        if self.compte.connecte:
+            texte = f"Connecté en lecture seule : {self.compte.adresse()}"
+        else:
+            texte = "Fichier d'accès enregistré. Il reste à connecter ton compte." if self.compte.configure else "Aucun compte connecté."
+        self.etat.configure(text=texte)
+
+    def _essayer(self, action):
+        try:
+            action()
+        except (ErreurMetier, ErreurSecret) as e:
+            messagebox.showwarning("Compte Google", str(e), parent=self)
+        self._montrer()
+
+    def _fichier(self):
+        f = filedialog.askopenfilename(parent=self, title="Fichier d'accès Google", filetypes=[("Fichier JSON", "*.json")])
+        if f:
+            def action():
+                self.compte.importer_application(f)
+                messagebox.showinfo("Compte Google", "Accès enregistré dans le coffre chiffré. Tu peux maintenant supprimer le "
+                                    f"fichier téléchargé :\n{f}", parent=self)
+            self._essayer(action)
+
+    def _connecter(self):
+        if not self.compte.configure:
+            messagebox.showinfo("Compte Google", "Choisis d'abord le fichier d'accès.", parent=self)
+            return
+        self.destroy()
+        self.app.connecter_google()
+
+    def _lire(self):
+        self.destroy()
+        self.app.lire_courriels()
+
+    def _deconnecter(self):
+        if not (self.compte.connecte or self.compte.configure) or not messagebox.askyesno(
+                "Déconnecter", "Effacer l'accès Google et la liste des e-mails reconnus ?\n\n"
+                "Tes participations et tes gains sont conservés.", parent=self):
+            return
+
+        def action():
+            etait_connecte = self.compte.connecte
+            annule = self.compte.deconnecter()
+            self.compte.coffre.supprimer(self.compte.CLE_APPLICATION)
+            courriels.tout_oublier(self.app.depot)
+            if etait_connecte and not annule:
+                messagebox.showinfo("Déconnecté ici", "L'accès est effacé de cet ordinateur, mais Google n'a pas confirmé son "
+                                    "annulation. Retire aussi Chancelio sur myaccount.google.com/connections.", parent=self)
+        self._essayer(action)
+
+
+class DialogueCourriels(Dialogue):
+    """E-mails reconnus : l'utilisateur contrôle et décide."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent, "E-mails des organisateurs", largeur=1000, hauteur=620)
+        self.app, self.depot = app, app.depot
+        self.bouton_ok.pack_forget()
+        self.v_tous = tk.BooleanVar(value=False)
+        ttk.Checkbutton(self.corps, text="Afficher aussi les messages déjà traités", variable=self.v_tous,
+                        command=self.rafraichir).pack(anchor="w")
+        self.tableau = Tableau(self.corps, [("date", "Reçu le", 90), ("sorte", "Nature", 120), ("domaine", "Expéditeur", 150),
+                                            ("sujet", "Objet", 280), ("titre", "Concours", 240), ("avant", "Répondre avant", 100)], hauteur=10)
+        self.tableau.pack(fill="both", expand=True, pady=6)
+        self.tableau.lier_selection(self._detail)
+        self.detail = ttk.Label(self.corps, wraplength=950, justify="left")
+        self.detail.pack(anchor="w", pady=4)
+        b = ttk.Frame(self.corps)
+        b.pack(fill="x")
+        for texte, action in (("Voir le message dans Gmail", self._gmail), ("Confirmer la participation", self._confirmer),
+                              ("Déclarer le résultat…", self._resultat), ("Marquer comme traité", self._traite)):
+            ttk.Button(b, text=texte, command=action).pack(side="left", padx=(0, 6))
+        self.rafraichir()
+
+    def rafraichir(self):
+        self.messages = courriels.lister(self.depot, self.v_tous.get())
+        self.tableau.remplir([(i, (format_date_fr(m["recu_le"][:10]), courriels.SORTES[m["sorte"]], m["domaine"], m["sujet"] or "",
+                                   m["titre"] or "à déterminer", format_date_fr(m["repondre_avant"]) if m["repondre_avant"] else ""),
+                               ("urgent",) if m["alertes"] else ()) for i, m in enumerate(self.messages, 1)])
+        self._detail()
+
+    def _choisi(self):
+        i = self.tableau.id_selectionne()
+        return self.messages[i - 1] if i and i <= len(self.messages) else None
+
+    def _detail(self):
+        m = self._choisi()
+        if not m:
+            self.detail.configure(text="Sélectionne un message." if self.messages else "Aucun message à regarder.")
+            return
+        self.detail.configure(text=f"« {m['extrait'] or ''} »" + "".join(f"\n⚠ {courriels.ALERTES[a]}" for a in m["alertes"]))
+
+    def _agir(self, action):
+        m = self._choisi()
+        if m:
+            try:
+                action(m)
+            except ErreurMetier as e:
+                messagebox.showwarning("Action impossible", str(e), parent=self)
+            self.rafraichir()
+            self.app.rafraichir_tout()
+
+    def _gmail(self):
+        m = self._choisi()
+        if m:
+            ouvrir_url(courriels.lien_gmail(m["id_message"]), self)
+
+    def _confirmer(self):
+        self._agir(lambda m: courriels.confirmer(self.depot, m))
+
+    def _traite(self):
+        self._agir(lambda m: courriels.terminer(self.depot, m["id_message"]))
+
+    def _resultat(self):
+        def action(m):
+            if not m["participation_id"]:
+                raise ErreurMetier("Concours incertain : déclare le résultat depuis « Mes participations ».")
+            if m["alertes"] and not messagebox.askyesno("Message à contrôler", "\n".join(courriels.ALERTES[a] for a in m["alertes"]) +
+                                                        "\n\nAs-tu vérifié ce message ?", default="no", icon="warning", parent=self):
+                return
+            notes = f"Répondre avant le {format_date_fr(m['repondre_avant'])}" if m["repondre_avant"] else ""
+            if DialogueResultat(self, self.depot, m["participation_id"], "Gagné" if m["sorte"] == "gain" else "Perdu",
+                                f"E-mail de {m['domaine']} du {format_date_fr(m['recu_le'][:10])} : {m['sujet']}\n{m['extrait']}",
+                                notes).afficher():
+                courriels.terminer(self.depot, m["id_message"])
+        self._agir(action)

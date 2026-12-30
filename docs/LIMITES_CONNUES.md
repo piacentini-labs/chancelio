@@ -29,6 +29,11 @@ Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste �
 - Sans phrase secrète, le profil ne peut être relu que sur l'ordinateur et le compte d'origine.
 - Le trousseau Linux est testé avec un trousseau simulé, pas encore sur un bureau Linux réel.
 
+## E-mails
+- Google seulement. Les phrases reconnues sont en français, néerlandais et anglais ; un message inhabituel peut être manqué.
+- Un message envoyé par un prestataire sous un autre nom que l'organisateur n'est pas trouvé.
+- Les messages classés comme indésirables par Gmail ne sont pas lus.
+
 ## Participation assistée
 - La reconnaissance des champs couvre le français, le néerlandais et l'anglais. Un champ douteux est laissé vide.
 - Une date de naissance sans format indiqué est écrite JJ/MM/AAAA : à vérifier.

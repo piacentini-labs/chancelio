@@ -78,7 +78,8 @@ def enregistrer(depot: Depot, cid: int, resultat: dict) -> int | None:
         return None
     preuve = resultat.get("confirmation")
     if preuve:
-        texte = json.dumps({k: resultat.get(k) for k in ("confirmation", "domaine", "horodatage")}, ensure_ascii=False)
+        texte = json.dumps({"message_trouve": preuve, "domaine": resultat.get("domaine"),
+                            "horodatage": resultat.get("horodatage"), "origine": "page du site"}, ensure_ascii=False)
         return depot.enregistrer_participation(cid, "manuelle", "confirmee", confirmation_recue=True, preuve=texte,
                                                notes="Participation assistée, confirmation affichée par le site.")
     return depot.enregistrer_participation(cid, "manuelle", "a_verifier",
