@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QUrl
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter,
@@ -108,6 +108,7 @@ class FenetreFormulaire(QMainWindow):
         division.addWidget(self.vue)
         division.addWidget(panneau)
         division.setSizes([920, 360])
+        division.splitterMoved.connect(lambda *_: self._hauteurs())
         centre = QWidget()
         c = QVBoxLayout(centre)
         c.setContentsMargins(0, 0, 0, 0)
@@ -220,13 +221,12 @@ class FenetreFormulaire(QMainWindow):
             for entree in groupe:
                 d = entree[1]
                 nom = d.titre.rstrip(" *")
-                court = nom if len(nom) <= 80 else nom[:79] + "…"
-                e = QTreeWidgetItem([f"{court}{' *' if d.champ.requis or d.titre.endswith('*') else ''}\n{d.message}"])
+                e = QTreeWidgetItem([f"{nom}{' *' if d.champ.requis or d.titre.endswith('*') else ''}\n{d.message}"])
                 e.setToolTip(0, nom)
                 e.setData(0, Qt.ItemDataRole.UserRole, self.decisions.index(entree))
                 tete.addChild(e)
             tete.setExpanded(True)
-        self.liste.scheduleDelayedItemsLayout()
+        self._hauteurs()
         if not self.decisions:
             texte = "Aucun formulaire trouvé sur cette page. Ouvre d'abord le formulaire, puis réessaie."
         elif not remplis:
@@ -241,6 +241,21 @@ class FenetreFormulaire(QMainWindow):
         self._message(texte)
         if suite:
             suite()
+
+    def _hauteurs(self):
+        """Hauteur de chaque ligne selon la largeur : un accord ne doit jamais être coupé."""
+        largeur = max(80, self.liste.viewport().width() - 2 * self.liste.indentation() - 24)
+        mesure = self.liste.fontMetrics()
+        for i in range(self.liste.topLevelItemCount()):
+            tete = self.liste.topLevelItem(i)
+            for j in range(tete.childCount()):
+                e = tete.child(j)
+                boite = mesure.boundingRect(0, 0, largeur, 5000, int(Qt.TextFlag.TextWordWrap), e.text(0))
+                e.setSizeHint(0, QSize(largeur, boite.height() + 10))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._hauteurs()
 
     def _montrer(self, element, _colonne=0):
         i = element.data(0, Qt.ItemDataRole.UserRole)
