@@ -924,7 +924,7 @@ class PageParametres(Page):
         i = QLabel()
         i.setPixmap(logo(Theme.px(72)))
         c.v.addWidget(i)
-        c.v.addWidget(texte(f"{NOM_APPLICATION} {VERSION}", "section"))
+        c.v.addWidget(texte(f"{NOM_APPLICATION} {VERSION}, version de développement", "section"))
         c.v.addWidget(texte(f"Créé par {AUTEUR}. Tes données restent sur cet ordinateur. Aucune statistique n'est envoyée.", "doux"))
         c.v.addWidget(texte("Logiciel libre sous licence GPL-3.0-only, sans garantie. Interface : Qt et PySide6, sous licence LGPL v3.", "petit"))
         c.v.addLayout(rangee(bouton("Lire le guide", lambda: DialogueGuide(app, "INSTALLATION_ET_UTILISATION.md").afficher(), "principal"),

@@ -1,5 +1,7 @@
 # Limites connues
 
+Chancelio 0.2.0 est une version de développement.
+
 Ce qui fonctionne est testé ; ce qui suit est volontairement limité ou reste à développer.
 
 ## Découverte

@@ -7,21 +7,24 @@
 Chancelio est une application gratuite et open source pour Windows et Linux. Elle cherche des concours, lit leurs conditions, préremplit tes
 participations et suit tes gains. Tu vérifies et tu envoies toi-même.
 
-Créée et développée par **Jessy Piacentini** · Éditée par **Piacentini Labs** · Version **2.0.0** · **GPL-3.0-only**
+Créée et développée par **Jessy Piacentini** · Éditée par **Piacentini Labs** · Version **0.2.0**, en développement · **GPL-3.0-only**
 
 **[Page de Chancelio](https://jessy-piacentini.com/chancelio)** · [Site de Jessy Piacentini](https://jessy-piacentini.com/) ·
 [Tous les logiciels](https://jessy-piacentini.com/logiciels-gratuits)
 
 ![Tableau de bord de Chancelio, avec des concours d'exemple](images/tableau-de-bord.png)
 
+> **Chancelio est en phase de développement.** Il peut contenir des erreurs et changer d'une version à l'autre. Sauvegarde tes données
+> (**Paramètres → Données et sécurité**) avant une mise à jour.
+
 ## Télécharger
 
-Quatre versions, sur la [page de la dernière version](https://github.com/piacentini-labs/chancelio/releases/latest) :
+Quatre versions, sur la [page des versions](https://github.com/piacentini-labs/chancelio/releases) :
 
 | Système | À installer | Portable |
 |---|---|---|
-| Windows 10 et 11, 64 bits | `Chancelio-2.0.0-Windows-installateur.exe` | `Chancelio-2.0.0-Windows-portable.zip` |
-| Linux 64 bits, Ubuntu 24.04 ou aussi récent | `Chancelio-2.0.0-Linux-x86_64.AppImage` | `Chancelio-2.0.0-Linux-x86_64-portable.tar.gz` |
+| Windows 10 et 11, 64 bits | `Chancelio-0.2.0-Windows-installateur.exe` | `Chancelio-0.2.0-Windows-portable.zip` |
+| Linux 64 bits, Ubuntu 24.04 ou aussi récent | `Chancelio-0.2.0-Linux-x86_64.AppImage` | `Chancelio-0.2.0-Linux-x86_64-portable.tar.gz` |
 
 L'installateur Windows n'est pas signé. Si le Contrôle intelligent des applications de Windows 11 le bloque, garde cette protection et prends la
 version portable. Compare l'empreinte du fichier avec `SHA256SUMS.txt`.
@@ -35,10 +38,10 @@ version portable. Compare l'empreinte du fichier avec `SHA256SUMS.txt`.
 
 ## L'histoire du projet
 
-Je voulais créer ce logiciel depuis longtemps, et je l'ai fait. J'ai d'abord construit une première version, ConcoursAutomatisés 1.0.0. Je l'ai
+Je voulais créer ce logiciel depuis longtemps, et je l'ai fait. J'ai d'abord construit une première application, ConcoursAutomatisés. Je l'ai
 ensuite fait évoluer pas à pas : lecture des règlements, coffre chiffré, nouvelle interface, versions Windows et Linux. C'est devenu Chancelio.
 
-L'historique de ce dépôt commence par cette première version. Son interface est toujours dans le code.
+L'historique de ce dépôt commence par cette première application. Son interface est toujours dans le code.
 
 — Jessy Piacentini
 
@@ -92,10 +95,10 @@ Tests : `py -3.13 -X utf8 outils/tester.py`. 206 tests, contre un serveur local 
 
 | Emplacement | Contenu |
 |---|---|
-| `main.pyw` | Point d'entrée (`--ancienne` : interface de la version 1.0) |
+| `main.pyw` | Point d'entrée (`--ancienne` : interface de la première application) |
 | `concours/` | Base de données, recherche, lecture des règlements, participations, coffre |
 | `concours/bureau/` | Interface actuelle, avec Qt et PySide6 |
-| `concours/interface/` | Interface de la version 1.0 |
+| `concours/interface/` | Interface de la première application |
 | `config/` | Sources du premier lancement |
 | `outils/`, `tests/` | Compilation et tests |
 
